@@ -9,6 +9,9 @@ export const COLORS = Object.freeze({
   reaction: '#16a34a',
   equilibrium: '#64748b',
   path: '#94a3b8',
+  fresnel: '#38bdf8',
+  amplitude: '#eab308',
+  projection: '#94a3b8',
 });
 
 export function createMaterial(color, options = {}) {
@@ -59,6 +62,28 @@ export function createForceArrow(color, radius = 0.035) {
     group.visible = true;
   };
   group.visible = false;
+  return group;
+}
+
+export function createAxisArrow(from, to, color = COLORS.equilibrium) {
+  const group = new THREE.Group();
+  const direction = to.clone().sub(from);
+  if (direction.lengthSq() === 0) throw new RangeError('Axis arrow endpoints must be different.');
+  const unitDirection = direction.clone().normalize();
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([from, to]),
+    new THREE.LineBasicMaterial({ color, depthTest: false }),
+  );
+  line.renderOrder = 16;
+  const headLength = Math.min(0.12, direction.length() / 2);
+  const head = new THREE.Mesh(
+    new THREE.ConeGeometry(0.045, headLength, 10),
+    new THREE.MeshBasicMaterial({ color, depthTest: false }),
+  );
+  head.position.copy(to).addScaledVector(unitDirection, -headLength / 2);
+  head.quaternion.setFromUnitVectors(UP, unitDirection);
+  head.renderOrder = 17;
+  group.add(line, head);
   return group;
 }
 

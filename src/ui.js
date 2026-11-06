@@ -395,6 +395,7 @@ export function createUI(pendulums, actions) {
             <button class="tool-btn accent" id="toggle-forces" type="button">إخفاء القوى</button>
             <button class="tool-btn accent" id="toggle-energy" type="button">إخفاء الطاقة</button>
             <button class="tool-btn secondary" id="front-view" type="button">منظر أمامي</button>
+            <button class="tool-btn accent" id="toggle-fresnel" type="button">إخفاء تمثيل فرينل</button>
           </div>
           <div class="controls" id="controls-grid"></div>
         </section>
@@ -415,8 +416,16 @@ export function createUI(pendulums, actions) {
     play: true,
     showForces: true,
     showEnergy: true,
+    showFresnel: true,
   };
   const controls = [];
+
+  function syncFresnelLayout() {
+    document.body.classList.toggle(
+      'spring-fresnel-mode',
+      state.activeMode === 'spring' && state.showFresnel,
+    );
+  }
 
   function refreshSpringInitial() {
     const output = controlsRoot.querySelector('.phase-initial');
@@ -465,6 +474,7 @@ export function createUI(pendulums, actions) {
         const condition = initialCondition?.dataset.condition;
         if (definition.key === 'phi' && condition) delete initialCondition.dataset.condition;
         refreshSpringInitial();
+        if (state.activeMode === 'spring' && state.showFresnel) actions.frontView('spring', true);
       }
       actions.refresh();
     });
@@ -656,7 +666,11 @@ export function createUI(pendulums, actions) {
       group.hidden = mode !== 'all' && group.dataset.mode !== mode;
       group.open = mode !== 'all' && group.dataset.mode === mode;
     });
-    actions.setMode(mode);
+    const fresnelButton = app.querySelector('#toggle-fresnel');
+    fresnelButton.hidden = mode !== 'spring';
+    fresnelButton.textContent = state.showFresnel ? 'إخفاء تمثيل فرينل' : 'إظهار تمثيل فرينل';
+    syncFresnelLayout();
+    actions.setMode(mode, { showFresnel: state.showFresnel });
     refreshValues();
   }
 
@@ -676,9 +690,12 @@ export function createUI(pendulums, actions) {
     state.play = true;
     state.showForces = true;
     state.showEnergy = true;
+    state.showFresnel = true;
+    syncFresnelLayout();
     app.querySelector('#toggle-play').textContent = 'إيقاف مؤقت';
     app.querySelector('#toggle-forces').textContent = 'إخفاء القوى';
     app.querySelector('#toggle-energy').textContent = 'إخفاء الطاقة';
+    app.querySelector('#toggle-fresnel').textContent = 'إخفاء تمثيل فرينل';
     actions.reset();
     refreshValues();
   });
@@ -692,6 +709,14 @@ export function createUI(pendulums, actions) {
     app.querySelectorAll('.energy-row').forEach((row) => row.classList.toggle('energy-hidden', !state.showEnergy));
   });
   app.querySelector('#front-view').addEventListener('click', () => actions.frontView(state.activeMode));
+  app.querySelector('#toggle-fresnel').addEventListener('click', () => {
+    state.showFresnel = !state.showFresnel;
+    app.querySelector('#toggle-fresnel').textContent = state.showFresnel
+      ? 'إخفاء تمثيل فرينل'
+      : 'إظهار تمثيل فرينل';
+    syncFresnelLayout();
+    actions.frontView(state.activeMode, state.showFresnel);
+  });
 
   setMode(state.activeMode);
   return {

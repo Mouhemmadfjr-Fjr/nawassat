@@ -28,9 +28,34 @@ let scene;
 let renderer;
 let camera;
 let orbitControls;
+let showFresnel = true;
 
-function frontView(mode) {
+function frameBox(box) {
+  if (!orbitControls || !camera) return;
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const halfHeight = Math.max(size.y / 2, 0.1);
+  const halfWidth = Math.max(size.x / 2, 0.1);
+  const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  const aspect = sceneWrap.clientWidth / sceneWrap.clientHeight;
+  const distance = Math.max(halfHeight / tangent, halfWidth / (tangent * aspect)) * 1.25;
+  orbitControls.target.copy(center);
+  camera.position.set(center.x, center.y, center.z + distance);
+  orbitControls.update();
+}
+
+function frontView(mode, enableFresnel = showFresnel) {
   if (!orbitControls) return;
+  showFresnel = enableFresnel;
+  if (mode === 'spring' && showFresnel) {
+    const spring = pendulums.spring.group;
+    const bounds = new THREE.Box3().setFromObject(spring.userData.body);
+    bounds.expandByObject(spring.userData.ruler);
+    bounds.expandByObject(spring.userData.amplitudeMarks);
+    bounds.expandByObject(spring.userData.fresnel);
+    frameBox(bounds);
+    return;
+  }
   const target = stage[mode] ?? stage.spring;
   orbitControls.target.set(target.x, target.y, 0);
   if (mode === 'torsion') {
@@ -44,16 +69,19 @@ function frontView(mode) {
 }
 
 const ui = createUI(pendulums, {
-  setMode(mode) {
+  setMode(mode, options = {}) {
     activeMode = mode;
+    showFresnel = options.showFresnel ?? showFresnel;
     Object.entries(pendulums).forEach(([key, pendulum]) => {
       pendulum.group.visible = mode === 'all' || mode === key;
     });
-    frontView(mode);
+    frontView(mode, showFresnel);
   },
-  frontView,
+  frontView(mode, enabled) {
+    frontView(mode, enabled);
+  },
   reset() {
-    frontView(activeMode);
+    frontView(activeMode, ui.state.showFresnel);
   },
   refresh() {
     ui?.refresh();
@@ -94,6 +122,7 @@ function animate() {
     showForces: ui.state.showForces,
     showLabels: true,
     detail: activeMode !== 'all',
+    showFresnel: ui.state.showFresnel,
   };
   Object.values(pendulums).forEach((pendulum) => pendulum.update(dt, flags));
   refreshElapsed += dt;
@@ -112,6 +141,7 @@ function resize() {
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
   renderer.setSize(width, height);
+  if (activeMode === 'spring' && showFresnel) frontView(activeMode, showFresnel);
 }
 
 window.addEventListener('resize', resize);

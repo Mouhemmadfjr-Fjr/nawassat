@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { G, springState, springX0 } from '../physics.js';
+import { G, springFresnel, springState, springX0 } from '../physics.js';
 import {
   COLORS,
+  createArcArrow,
+  createAxisArrow,
   createDashedLine,
   createDimensionLine,
   createForceArrow,
@@ -9,6 +11,25 @@ import {
   createLabel,
   createMaterial,
 } from './common.js';
+
+function createSegment(color, { opacity = 1, dashed = false } = {}) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3));
+  const material = dashed
+    ? new THREE.LineDashedMaterial({ color, dashSize: 0.06, gapSize: 0.045, transparent: opacity < 1, opacity, depthTest: false })
+    : new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity, depthTest: false });
+  const line = new THREE.Line(geometry, material);
+  line.renderOrder = 16;
+  line.setEndpoints = (start, end) => {
+    const positions = geometry.getAttribute('position');
+    positions.setXYZ(0, start.x, start.y, start.z);
+    positions.setXYZ(1, end.x, end.y, end.z);
+    positions.needsUpdate = true;
+    geometry.computeBoundingSphere();
+    if (dashed) line.computeLineDistances();
+  };
+  return line;
+}
 
 export const springDefaults = Object.freeze({ m: 0.5, k: 20, Xmax: 0.08, phi: 0 });
 
@@ -122,6 +143,199 @@ export function createSpringPendulum(xStage = -5.7) {
     rulerPositionKey = `${currentEquilibriumY}:${params.Xmax}`;
   }
 
+  let fresnelGroup;
+  let fresnelItems;
+  let fresnelAmplitude = NaN;
+
+  function rebuildFresnel(currentEquilibriumY) {
+    if (fresnelGroup) {
+      group.remove(fresnelGroup);
+      fresnelGroup.traverse((object) => {
+        object.geometry?.dispose();
+        if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
+        else object.material?.dispose();
+        object.material?.map?.dispose();
+      });
+    }
+    const radius = scale * params.Xmax;
+    const centreX = 2 + radius;
+    const centre = new THREE.Vector3(centreX, currentEquilibriumY, 0.06);
+    fresnelGroup = new THREE.Group();
+    fresnelGroup.name = 'fresnelGroup';
+
+    const disk = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 64),
+      new THREE.MeshBasicMaterial({
+        color: COLORS.fresnel,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    disk.position.copy(centre);
+    disk.renderOrder = 4;
+    fresnelGroup.add(disk);
+    const rim = new THREE.Mesh(
+      new THREE.RingGeometry(Math.max(0, radius - 0.008), radius, 64),
+      new THREE.MeshBasicMaterial({ color: COLORS.fresnel, transparent: true, opacity: 0.8, side: THREE.DoubleSide }),
+    );
+    rim.position.copy(centre).add(new THREE.Vector3(0, 0, 0.005));
+    rim.renderOrder = 5;
+    fresnelGroup.add(rim);
+
+    const axis = createAxisArrow(
+      new THREE.Vector3(centreX, currentEquilibriumY + 1.3 * radius, 0.075),
+      new THREE.Vector3(centreX, currentEquilibriumY - 1.3 * radius, 0.075),
+      '#334155',
+    );
+    fresnelGroup.add(axis);
+    const horizontalAxis = createSegment(COLORS.projection, { opacity: 0.45 });
+    horizontalAxis.setEndpoints(
+      new THREE.Vector3(centreX - radius, currentEquilibriumY, 0.08),
+      new THREE.Vector3(centreX + radius, currentEquilibriumY, 0.08),
+    );
+    fresnelGroup.add(horizontalAxis);
+    const originDot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.026, 12, 10),
+      new THREE.MeshBasicMaterial({ color: '#0f172a' }),
+    );
+    originDot.position.copy(centre).add(new THREE.Vector3(0, 0, 0.02));
+    fresnelGroup.add(originDot);
+
+    const M = new THREE.Mesh(
+      new THREE.SphereGeometry(Math.max(0.028, 0.11 * radius), 18, 14),
+      new THREE.MeshBasicMaterial({ color: '#dc2626', depthTest: false }),
+    );
+    const M0 = new THREE.Mesh(
+      new THREE.SphereGeometry(Math.max(0.028, 0.09 * radius), 16, 12),
+      new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.3, depthTest: false }),
+    );
+    const P = new THREE.Mesh(
+      new THREE.SphereGeometry(0.025, 12, 10),
+      new THREE.MeshBasicMaterial({ color: COLORS.amplitude, depthTest: false }),
+    );
+    fresnelGroup.add(M, M0, P);
+
+    const radial = createForceArrow('#dc2626', 0.018);
+    fresnelGroup.add(radial);
+    const ghostRadial = createSegment('#dc2626', { opacity: 0.35 });
+    fresnelGroup.add(ghostRadial);
+    const projection = createSegment(COLORS.projection, { opacity: 0.85, dashed: true });
+    const displacement = createSegment(COLORS.amplitude);
+    const massProjection = createSegment(COLORS.projection, { opacity: 0.7, dashed: true });
+    const positiveProjection = createSegment(COLORS.projection, { opacity: 0.55, dashed: true });
+    const negativeProjection = createSegment(COLORS.projection, { opacity: 0.55, dashed: true });
+    fresnelGroup.add(projection, displacement, massProjection, positiveProjection, negativeProjection);
+
+    const initialArc = createArcArrow({ radius: 0.4 * radius, color: COLORS.restoring });
+    const phaseArc = createArcArrow({ radius: 0.68 * radius, color: COLORS.restoring });
+    const rotationArc = createArcArrow({ radius: 0.9 * radius, color: COLORS.restoring });
+    fresnelGroup.add(initialArc, phaseArc, rotationArc);
+
+    const centerLabel = createLabel('O', { size: 0.14 });
+    const movingLabel = createLabel('M', { color: '#b91c1c', size: 0.15 });
+    const initialLabel = createLabel('M₀', { color: '#b91c1c', size: 0.15 });
+    const projectionLabel = createLabel('P', { color: '#a16207', size: 0.14 });
+    const radiusLabel = createLabel('Xₘₐₓ', { color: '#b91c1c', size: 0.16 });
+    const initialPhaseLabel = createLabel('φ', { color: COLORS.restoring, size: 0.15 });
+    const phaseLabel = createLabel('ω₀t + φ', { color: COLORS.restoring, size: 0.15 });
+    const rotationLabel = createLabel('ω₀', { color: COLORS.restoring, size: 0.14 });
+    const xLabel = createLabel('x', { color: '#a16207', size: 0.14 });
+    const axisXLabel = createLabel('x', { size: 0.14 });
+    const xPrimeLabel = createLabel('x′', { size: 0.14 });
+    const xBar = createSegment('#eab308');
+    const phiBar = createSegment(COLORS.restoring);
+    const xNotationBar = createSegment('#a16207');
+    const phaseBar = createSegment(COLORS.restoring);
+    [centerLabel, movingLabel, initialLabel, projectionLabel, radiusLabel, initialPhaseLabel,
+      phaseLabel, rotationLabel, xLabel, axisXLabel, xPrimeLabel, xBar, phiBar, xNotationBar, phaseBar]
+      .forEach((item) => fresnelGroup.add(item));
+
+    fresnelItems = {
+      centreX, radius, M, M0, P, radial, ghostRadial, projection, displacement, massProjection,
+      positiveProjection, negativeProjection, initialArc, phaseArc, rotationArc,
+      centerLabel, movingLabel, initialLabel, projectionLabel, radiusLabel, initialPhaseLabel,
+      phaseLabel, rotationLabel, xLabel, axisXLabel, xPrimeLabel, xBar, phiBar, xNotationBar, phaseBar,
+    };
+    fresnelAmplitude = params.Xmax;
+    group.add(fresnelGroup);
+    group.userData.fresnel = fresnelGroup;
+  }
+
+  function updateFresnel(values, currentEquilibriumY, massY, detail, showFresnel) {
+    if (fresnelAmplitude !== params.Xmax) rebuildFresnel(currentEquilibriumY);
+    const items = fresnelItems;
+    const radius = scale * params.Xmax;
+    const centre = new THREE.Vector3(items.centreX, currentEquilibriumY, 0.06);
+    const fresnel = springFresnel({ Xmax: params.Xmax, omega0: values.omega0, phi: params.phi, t: time });
+    const movingPoint = new THREE.Vector3(
+      items.centreX + scale * fresnel.uM,
+      currentEquilibriumY + scale * fresnel.wM,
+      0.06,
+    );
+    const initialPhase = springFresnel({ Xmax: params.Xmax, omega0: values.omega0, phi: params.phi, t: 0 });
+    const initialPoint = new THREE.Vector3(
+      items.centreX + scale * initialPhase.uM,
+      currentEquilibriumY + scale * initialPhase.wM,
+      0.06,
+    );
+    const projectionPoint = new THREE.Vector3(items.centreX, currentEquilibriumY - scale * fresnel.xProj, 0.06);
+    const massPoint = new THREE.Vector3(0, massY, 0.06);
+
+    items.M.position.copy(movingPoint);
+    items.M0.position.copy(initialPoint);
+    items.P.position.copy(projectionPoint);
+    items.radial.set(centre, movingPoint.clone().sub(centre), radius);
+    items.ghostRadial.setEndpoints(centre, initialPoint);
+    items.projection.setEndpoints(movingPoint, projectionPoint);
+    items.displacement.setEndpoints(centre, projectionPoint);
+    items.massProjection.setEndpoints(projectionPoint, massPoint);
+    items.positiveProjection.setEndpoints(
+      new THREE.Vector3(items.centreX, currentEquilibriumY - radius, 0.08),
+      new THREE.Vector3(rulerX + 0.12, currentEquilibriumY - radius, 0.08),
+    );
+    items.negativeProjection.setEndpoints(
+      new THREE.Vector3(items.centreX, currentEquilibriumY + radius, 0.08),
+      new THREE.Vector3(rulerX + 0.12, currentEquilibriumY + radius, 0.08),
+    );
+
+    const baseAngle = -Math.PI / 2;
+    items.initialArc.set(centre, baseAngle, baseAngle + params.phi, 0.4 * radius, Math.abs(params.phi) > 0.01);
+    items.phaseArc.set(centre, baseAngle, baseAngle + fresnel.PhiWrapped, 0.68 * radius, fresnel.PhiWrapped > 0.01);
+    const rotationStart = baseAngle + fresnel.PhiWrapped;
+    items.rotationArc.set(centre, rotationStart, rotationStart + 0.35, 0.9 * radius, true);
+
+    items.centerLabel.position.copy(centre).add(new THREE.Vector3(-0.18, 0.08, 0.08));
+    items.movingLabel.position.copy(movingPoint).add(new THREE.Vector3(0.13, 0.02, 0.05));
+    items.initialLabel.position.copy(initialPoint).add(new THREE.Vector3(-0.22, -0.13, 0.05));
+    items.projectionLabel.position.copy(projectionPoint).add(new THREE.Vector3(-0.22, 0.15, 0.05));
+    items.radiusLabel.position.copy(centre).add(new THREE.Vector3(-0.34, -0.17, 0.05));
+    items.initialPhaseLabel.position.copy(centre).add(new THREE.Vector3(-0.61, 0.2, 0.08));
+    items.phaseLabel.position.copy(centre).add(new THREE.Vector3(0.5, 0.2, 0.08));
+    items.rotationLabel.position.copy(centre).add(new THREE.Vector3(0.45, -0.24, 0.08));
+    items.xLabel.position.set(items.centreX + 0.15, (centre.y + projectionPoint.y) / 2, 0.14);
+    items.axisXLabel.position.set(items.centreX + 0.14, currentEquilibriumY - 1.42 * radius, 0.14);
+    items.xPrimeLabel.position.set(items.centreX + 0.14, currentEquilibriumY + 1.42 * radius, 0.14);
+    items.xBar.setEndpoints(
+      new THREE.Vector3(items.centreX + 0.08, centre.y, 0.13),
+      new THREE.Vector3(items.centreX + 0.08, projectionPoint.y, 0.13),
+    );
+    items.phiBar.setEndpoints(
+      items.initialPhaseLabel.position.clone().add(new THREE.Vector3(-0.035, 0.05, 0)),
+      items.initialPhaseLabel.position.clone().add(new THREE.Vector3(0.035, 0.05, 0)),
+    );
+    items.xNotationBar.setEndpoints(
+      items.xLabel.position.clone().add(new THREE.Vector3(-0.035, 0.05, 0)),
+      items.xLabel.position.clone().add(new THREE.Vector3(0.035, 0.05, 0)),
+    );
+    items.phaseBar.setEndpoints(
+      items.phaseLabel.position.clone().add(new THREE.Vector3(0.12, 0.05, 0)),
+      items.phaseLabel.position.clone().add(new THREE.Vector3(0.19, 0.05, 0)),
+    );
+    fresnelGroup.visible = detail && showFresnel;
+  }
+
   const weightArrow = createForceArrow(COLORS.weight);
   const springArrow = createForceArrow(COLORS.tension);
   const restoringArrow = createForceArrow(COLORS.restoring);
@@ -135,6 +349,8 @@ export function createSpringPendulum(xStage = -5.7) {
   group.userData = {
     arrows: { w: weightArrow, Fs: springArrow, F: restoringArrow },
     body: mass,
+    ruler,
+    amplitudeMarks,
     equilibrium,
     get spring() { return spring; },
   };
@@ -219,6 +435,7 @@ export function createSpringPendulum(xStage = -5.7) {
     );
     const nextRulerPositionKey = `${currentEquilibriumY}:${params.Xmax}`;
     if (nextRulerPositionKey !== rulerPositionKey) rebuildRuler(currentEquilibriumY);
+    updateFresnel(values, currentEquilibriumY, y, flags.detail, flags.showFresnel !== false);
 
     const centre = new THREE.Vector3(0, y, 0.35);
     weightArrow.set(centre.clone().add(new THREE.Vector3(0.78, 0, 0)), new THREE.Vector3(0, -1, 0), 0.12 * values.weight);
@@ -248,6 +465,27 @@ export function createSpringPendulum(xStage = -5.7) {
 
   update(0, { play: false, detail: true, showForces: true });
 
+  function debug() {
+    group.updateMatrixWorld(true);
+    const values = stats();
+    const localToWorld = (point) => {
+      const worldPoint = group.localToWorld(point);
+      return { x: worldPoint.x, y: worldPoint.y, z: worldPoint.z };
+    };
+    const fresnel = springFresnel({ Xmax: params.Xmax, omega0: values.omega0, phi: params.phi, t: time });
+    const initial = springFresnel({ Xmax: params.Xmax, omega0: values.omega0, phi: params.phi, t: 0 });
+    const centreX = 2 + scale * params.Xmax;
+    return {
+      O: localToWorld(new THREE.Vector3(centreX, values.equilibriumY, 0.06)),
+      M: localToWorld(new THREE.Vector3(centreX + scale * fresnel.uM, values.equilibriumY + scale * fresnel.wM, 0.06)),
+      M0: localToWorld(new THREE.Vector3(centreX + scale * initial.uM, values.equilibriumY + scale * initial.wM, 0.06)),
+      P: localToWorld(new THREE.Vector3(centreX, values.equilibriumY - scale * fresnel.xProj, 0.06)),
+      massCenter: localToWorld(new THREE.Vector3(0, values.centreY, 0)),
+      Rf: scale * params.Xmax,
+      PhiWrapped: fresnel.PhiWrapped,
+    };
+  }
+
   return {
     group,
     params,
@@ -255,6 +493,7 @@ export function createSpringPendulum(xStage = -5.7) {
     reset,
     update,
     stats,
+    debug,
     get time() { return time; },
     theoryHTML: '<p>x₀ = mg/k</p><p>x(t) = X<sub>max</sub> cos(ω₀t), &nbsp; ω₀ = √(k/m)</p><p>F = −kx, &nbsp; E = ½kX<sub>max</sub>²</p>',
   };

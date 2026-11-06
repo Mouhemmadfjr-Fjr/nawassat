@@ -601,6 +601,13 @@ button, input {
   margin: 8px 0;
 }
 
+body.spring-fresnel-mode .layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+body.spring-fresnel-mode #scene-wrap {
+  height: 280px;
+}
+
 @media (max-width: 600px) {
   .scene-key { margin-inline: 10px; padding: 12px; }
   .scene-key-items { grid-template-columns: 1fr; }
@@ -608,6 +615,7 @@ button, input {
   .control-grid { grid-template-columns: minmax(0, 1fr); }
   .layout, .scene-panel, .side-stack, .panel { min-width: 0; }
   #app { overflow-x: hidden; }
+  body.spring-fresnel-mode #scene-wrap { height: 104px; }
 }
 
 /* Deep-space study theme; keep the physics stage and its legend light for clarity. */
