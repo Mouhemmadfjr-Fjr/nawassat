@@ -10,7 +10,7 @@ import {
   createMaterial,
 } from './common.js';
 
-export const springDefaults = Object.freeze({ m: 0.5, k: 20, Xmax: 0.08 });
+export const springDefaults = Object.freeze({ m: 0.5, k: 20, Xmax: 0.08, phi: 0 });
 
 export function createSpringPendulum(xStage = -5.7) {
   const params = { ...springDefaults };
@@ -145,6 +145,7 @@ export function createSpringPendulum(xStage = -5.7) {
 
   function stats() {
     const state = springState({ ...params, t: time });
+    const initial = springState({ ...params, t: 0 });
     return {
       ...state,
       velocity: state.v,
@@ -161,6 +162,11 @@ export function createSpringPendulum(xStage = -5.7) {
         ['x₀', state.x0, 'm'],
         ['ω₀', state.omega0, 'rad/s'],
         ['T₀', state.T0, 's'],
+        ['f₀', state.f0, 'Hz'],
+        ['φ̄', state.phi, 'rad'],
+        ['ω₀t + φ̄', state.phase, 'rad'],
+        ['x̄(0)', initial.x, 'm'],
+        ['v̄(0)', initial.v, 'm/s'],
         ['x', state.x, 'm'],
         ['v', state.v, 'm/s'],
         ['a', state.a, 'm/s²'],

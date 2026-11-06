@@ -544,6 +544,63 @@ button, input {
 }
 .theory-group p { margin: 7px 0; }
 
+.phase-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 7px;
+  width: 100%;
+}
+.phase-preset,
+.phase-apply {
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid rgba(56, 189, 248, .24);
+  border-radius: 9px;
+  background: rgba(56, 189, 248, .08);
+  color: #dbeafe;
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.phase-preset:hover,
+.phase-apply:hover {
+  background: rgba(56, 189, 248, .16);
+}
+.phase-initial,
+.phase-calculator-result {
+  width: 100%;
+  margin: 0;
+  color: #bae6fd;
+  font-size: .76rem;
+  font-weight: 700;
+}
+.phase-calculator {
+  width: 100%;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-size: .78rem;
+}
+.phase-calculator summary {
+  cursor: pointer;
+  color: #a5f3fc;
+  font-weight: 800;
+}
+.phase-calculator-control {
+  display: grid;
+  gap: 5px;
+  margin-top: 9px;
+}
+.phase-calculator-control input,
+.phase-calculator-control select {
+  width: 100%;
+  min-width: 0;
+}
+.phase-apply {
+  margin: 8px 0;
+}
+
 @media (max-width: 600px) {
   .scene-key { margin-inline: 10px; padding: 12px; }
   .scene-key-items { grid-template-columns: 1fr; }

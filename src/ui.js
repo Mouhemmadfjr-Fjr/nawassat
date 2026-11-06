@@ -1,10 +1,12 @@
 import einsteinArtwork from './scene/عالِم الفيزياء ومعادلات النجاح.png';
+import { springInitial, springPhaseFromInitial } from './physics.js';
 
 const controlDefinitions = {
   spring: [
     { key: 'm', label: 'm', unit: 'kg', min: 0.1, max: 1, step: 0.05 },
     { key: 'k', label: 'k', unit: 'N/m', min: 10, max: 100, step: 1 },
     { key: 'Xmax', label: 'X_max', unit: 'm', min: 0.02, max: 0.15, step: 0.01 },
+    { key: 'phi', label: 'φ̄', unit: 'rad', min: -Math.PI, max: Math.PI, step: Math.PI / 12 },
   ],
   torsion: [
     { key: 'M', label: 'M', unit: 'kg', min: 0.05, max: 0.5, step: 0.01 },
@@ -50,7 +52,7 @@ const sourceLawContent = {
         </div>
         <div>
           <strong>ثانياً: حالة الحركة (المطال x)</strong>
-          <p>نزيح الجسم بمقدار x ونتركه بدون سرعة ابتدائية، فيخضع لقوتين:</p>
+          <p>نزيح الجسم بمقدار x̄ ونتركه أو نقذفه، فيخضع لقوتين:</p>
           <p class="law-equation">ΣF⃗ = m a⃗ ⇒ w⃗ + F⃗ₛ = m a⃗</p>
           <p>بالإسقاط: w − Fₛ = m·a ⇒ w − k(x₀ + x) = m·a</p>
           <p class="law-equation">k x₀ − k x₀ − k x = m a ⇒ F⃗ = −k · x̄</p>
@@ -317,6 +319,22 @@ function formatNumber(value) {
   return Math.abs(value) < 0.0001 && value !== 0 ? value.toExponential(2) : value.toFixed(4);
 }
 
+function formatPhase(value) {
+  const twelfths = Math.round(value / (Math.PI / 12));
+  const divisor = (left, right) => right ? divisor(right, left % right) : left;
+  const commonDivisor = divisor(Math.abs(twelfths), 12) || 1;
+  const numerator = twelfths / commonDivisor;
+  const denominator = 12 / commonDivisor;
+  if (Math.abs(value - twelfths * Math.PI / 12) > 1e-8) return `${formatNumber(value)} rad`;
+  if (numerator === 0) return '0 rad';
+  const sign = numerator < 0 ? '−' : '';
+  const magnitude = Math.abs(numerator);
+  const fraction = denominator === 1
+    ? (magnitude === 1 ? 'π' : `${magnitude}π`)
+    : `${magnitude === 1 ? '' : magnitude}π/${denominator}`;
+  return `${sign}${fraction} rad`;
+}
+
 export function createUI(pendulums, actions) {
   const app = document.querySelector('#app');
   if (!app) throw new Error('The application root element #app is missing.');
@@ -391,6 +409,7 @@ export function createUI(pendulums, actions) {
   const controlsRoot = app.querySelector('#controls-grid');
   const statGrid = app.querySelector('#stat-grid');
   const infoBox = app.querySelector('#info-box');
+  const spring = pendulums.spring;
   const state = {
     activeMode: 'spring',
     play: true,
@@ -398,6 +417,14 @@ export function createUI(pendulums, actions) {
     showEnergy: true,
   };
   const controls = [];
+
+  function refreshSpringInitial() {
+    const output = controlsRoot.querySelector('.phase-initial');
+    if (!output) return;
+    const { x, v } = springInitial(spring.params);
+    const condition = output.dataset.condition ?? 'حسب الطور المختار';
+    output.textContent = `شرط البدء: ${condition} · x̄(0) = ${formatNumber(x)} m ، v̄(0) = ${formatNumber(v)} m/s`;
+  }
 
   function makeControl(mode, definition) {
     const pendulum = pendulums[mode];
@@ -409,9 +436,17 @@ export function createUI(pendulums, actions) {
     input.value = String(pendulum.params[definition.key]);
     input.setAttribute('aria-label', `${definition.label} (${definition.unit})`);
     const output = document.createElement('output');
-    output.textContent = `${formatNumber(pendulum.params[definition.key])} ${definition.unit}`;
+    const formatValue = (value) => definition.key === 'phi'
+      ? formatPhase(value)
+      : `${formatNumber(value)} ${definition.unit}`;
+    output.textContent = formatValue(pendulum.params[definition.key]);
+    let initialCondition;
     input.addEventListener('input', () => {
-      pendulum.params[definition.key] = Number(input.value);
+      const value = Number(input.value);
+      pendulum.params[definition.key] = definition.key === 'phi'
+        ? Math.round(value / (Math.PI / 12)) * (Math.PI / 12)
+        : value;
+      if (definition.key === 'phi') input.value = String(pendulum.params.phi);
       if (mode === 'torsion' && definition.key === 'L') {
         const radiusControl = controls.find((control) => control.mode === mode && control.key === 'r');
         const radiusDefinition = controlDefinitions.torsion.find((item) => item.key === 'r');
@@ -424,14 +459,116 @@ export function createUI(pendulums, actions) {
           radiusControl.output.textContent = `${formatNumber(maximumRadius)} ${radiusDefinition.unit}`;
         }
       }
-      output.textContent = `${formatNumber(pendulum.params[definition.key])} ${definition.unit}`;
+      output.textContent = formatValue(pendulum.params[definition.key]);
       pendulum.reset();
+      if (mode === 'spring') {
+        const condition = initialCondition?.dataset.condition;
+        if (definition.key === 'phi' && condition) delete initialCondition.dataset.condition;
+        refreshSpringInitial();
+      }
       actions.refresh();
     });
-    const wrapper = document.createElement('label');
+    const wrapper = document.createElement(definition.key === 'phi' ? 'div' : 'label');
     wrapper.className = 'control';
     wrapper.innerHTML = `<span class="label-row"><span>${definition.label} (${definition.unit})</span></span>`;
     wrapper.append(input, output);
+    if (mode === 'spring' && definition.key === 'phi') {
+      const presetList = [
+        { value: 0, label: 'من +X_max', condition: 'x̄ = +X_max ، v̄ = 0' },
+        { value: Math.PI, label: 'من −X_max', condition: 'x̄ = −X_max ، v̄ = 0' },
+        { value: Math.PI / 2, label: 'من O للأعلى', condition: 'x̄ = 0 ، v̄ < 0' },
+        { value: -Math.PI / 2, label: 'من O للأسفل', condition: 'x̄ = 0 ، v̄ > 0' },
+        { value: Math.PI / 3, label: 'x̄ = X_max/2، v̄ < 0', condition: 'x̄ = X_max/2 ، v̄ < 0' },
+        { value: -Math.PI / 3, label: 'x̄ = X_max/2، v̄ > 0', condition: 'x̄ = X_max/2 ، v̄ > 0' },
+      ];
+      const presets = document.createElement('div');
+      presets.className = 'phase-presets';
+      presets.setAttribute('aria-label', 'شروط البدء الجاهزة');
+      presets.innerHTML = presetList.map(({ value, label }) => (
+        `<button type="button" class="phase-preset" data-phase="${value}">${label}</button>`
+      )).join('');
+      initialCondition = document.createElement('p');
+      initialCondition.className = 'phase-initial';
+      initialCondition.setAttribute('aria-live', 'polite');
+      wrapper.append(presets, initialCondition);
+      presets.querySelectorAll('button').forEach((button, index) => {
+        button.title = presetList[index].condition;
+        button.addEventListener('click', () => {
+          pendulum.params.phi = Number(button.dataset.phase);
+          initialCondition.dataset.condition = presetList[index].condition;
+          input.value = String(pendulum.params.phi);
+          output.textContent = formatValue(pendulum.params.phi);
+          pendulum.reset();
+          refreshSpringInitial();
+          actions.refresh();
+        });
+      });
+
+      const calculator = document.createElement('details');
+      calculator.className = 'phase-calculator';
+      calculator.innerHTML = `
+        <summary>عيّن φ̄ من شروط البدء</summary>
+        <label class="phase-calculator-control">x̄(0) / X_max
+          <input type="range" min="-1" max="1" step="0.01" value="0">
+          <output>0</output>
+        </label>
+        <label class="phase-calculator-control">اتجاه السرعة
+          <select>
+            <option value="-1">v̄ &lt; 0</option>
+            <option value="1">v̄ &gt; 0</option>
+            <option value="0">v̄ = 0</option>
+          </select>
+        </label>
+        <p class="phase-calculator-result" role="status"></p>`;
+      const ratioInput = calculator.querySelector('input');
+      const ratioOutput = calculator.querySelector('output');
+      const velocityDirection = calculator.querySelector('select');
+      const calculatorResult = calculator.querySelector('.phase-calculator-result');
+      const updateCalculator = () => {
+        const ratio = Number(ratioInput.value);
+        const atExtreme = Math.abs(ratio) === 1;
+        velocityDirection.querySelector('option[value="0"]').disabled = !atExtreme;
+        velocityDirection.querySelectorAll('option[value="-1"], option[value="1"]')
+          .forEach((option) => { option.disabled = atExtreme; });
+        if (atExtreme && velocityDirection.value !== '0') velocityDirection.value = '0';
+        if (!atExtreme && velocityDirection.value === '0') velocityDirection.value = '-1';
+        ratioOutput.value = ratio.toFixed(2);
+        try {
+          const phi = springPhaseFromInitial({
+            x0: ratio * pendulum.params.Xmax,
+            v: Number(velocityDirection.value),
+            Xmax: pendulum.params.Xmax,
+          });
+          calculatorResult.textContent = `φ̄ = ${formatPhase(phi)}`;
+          calculatorResult.dataset.phase = String(phi);
+        } catch (error) {
+          calculatorResult.textContent = error.message;
+          delete calculatorResult.dataset.phase;
+        }
+      };
+      const applyCalculatedPhase = () => {
+        updateCalculator();
+        if (calculatorResult.dataset.phase === undefined) return;
+        pendulum.params.phi = Number(calculatorResult.dataset.phase);
+        input.value = String(pendulum.params.phi);
+        output.textContent = formatValue(pendulum.params.phi);
+        pendulum.reset();
+        delete initialCondition.dataset.condition;
+        refreshSpringInitial();
+        actions.refresh();
+      };
+      ratioInput.addEventListener('input', updateCalculator);
+      velocityDirection.addEventListener('change', updateCalculator);
+      const applyButton = document.createElement('button');
+      applyButton.type = 'button';
+      applyButton.className = 'phase-apply';
+      applyButton.textContent = 'اعتماد الطور المحسوب';
+      applyButton.addEventListener('click', applyCalculatedPhase);
+      calculator.append(applyButton);
+      wrapper.append(calculator);
+      updateCalculator();
+      refreshSpringInitial();
+    }
     controls.push({ mode, key: definition.key, input, output });
     return wrapper;
   }
@@ -478,6 +615,7 @@ export function createUI(pendulums, actions) {
   }
 
   function refreshValues() {
+    refreshSpringInitial();
     const visibleModes = state.activeMode === 'all' ? Object.keys(pendulums) : [state.activeMode];
     statGrid.innerHTML = visibleModes.map((mode) => {
       const { rows } = pendulums[mode].stats();
@@ -501,7 +639,9 @@ export function createUI(pendulums, actions) {
       const definition = controlDefinitions[mode].find((item) => item.key === key);
       const pendulum = pendulums[mode];
       input.value = String(pendulum.params[key]);
-      output.textContent = `${formatNumber(pendulum.params[key])} ${definition.unit}`;
+      output.textContent = definition.key === 'phi'
+        ? formatPhase(pendulum.params[key])
+        : `${formatNumber(pendulum.params[key])} ${definition.unit}`;
       if (mode === 'torsion' && key === 'r') input.max = String(Math.max(definition.min, pendulum.params.L / 2));
     });
   }
