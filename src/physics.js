@@ -13,29 +13,130 @@ export function springX0(m, k) {
   return m * G / k;
 }
 
-export function springState({ m, k, Xmax, t }) {
+export function springState({ m, k, Xmax, t, phi = 0 }) {
   const omega0 = springOmega0(m, k);
   const x0 = springX0(m, k);
-  const x = Xmax * Math.cos(omega0 * t);
-  const v = -omega0 * Xmax * Math.sin(omega0 * t);
+  const phase = omega0 * t + phi;
+  const x = Xmax * Math.cos(phase);
+  const v = -omega0 * Xmax * Math.sin(phase);
   const a = -(omega0 ** 2) * x;
   const Fs = k * (x0 + x);
   const F = -k * x;
   const Ek = 0.5 * m * v ** 2;
   const Ep = 0.5 * k * x ** 2;
+  const T0 = springT0(m, k);
 
   return {
     x0,
     omega0,
-    T0: springT0(m, k),
+    T0,
+    f0: 1 / T0,
+    phi,
+    phase,
     x,
     v,
     a,
+    p: m * v,
     Fs,
     F,
     Ek,
     Ep,
     E: Ek + Ep,
+  };
+}
+
+export function springInitial({ m, k, Xmax, phi }) {
+  const omega0 = springOmega0(m, k);
+  return {
+    x: Xmax * Math.cos(phi),
+    v: -omega0 * Xmax * Math.sin(phi),
+  };
+}
+
+export function springPhaseFromInitial({ x0, v, Xmax }) {
+  if (!(Xmax > 0) || !Number.isFinite(x0) || !Number.isFinite(v)) {
+    throw new RangeError('Spring initial conditions require finite values and Xmax > 0.');
+  }
+  const ratio = Math.max(-1, Math.min(1, x0 / Xmax));
+  const magnitude = Math.acos(ratio);
+  const isZeroVelocity = Math.abs(v) <= Number.EPSILON * 8 * Math.max(1, Math.abs(v));
+  if (isZeroVelocity) {
+    if (ratio !== 1 && ratio !== -1) {
+      throw new RangeError('Zero initial velocity is possible only at an extreme position.');
+    }
+    return ratio > 0 ? 0 : Math.PI;
+  }
+  if (Math.abs(ratio) === 1) {
+    throw new RangeError('A nonzero initial velocity is impossible at an extreme position.');
+  }
+  return v > 0 ? -magnitude : magnitude;
+}
+
+export function springFresnel({ Xmax, omega0, phi, t }) {
+  const Phi = omega0 * t + phi;
+  const PhiWrapped = ((Phi % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  return {
+    Phi,
+    PhiWrapped,
+    uM: Xmax * Math.sin(Phi),
+    wM: -Xmax * Math.cos(Phi),
+    xProj: Xmax * Math.cos(Phi),
+  };
+}
+
+export function springPassTimes({ omega0, phi, count }) {
+  if (!(omega0 > 0) || !Number.isInteger(count) || count < 0) {
+    throw new RangeError('Spring pass times require omega0 > 0 and a nonnegative integer count.');
+  }
+  const times = [];
+  let k = 0;
+  while (times.length < count) {
+    const time = (Math.PI / 2 - phi + k * Math.PI) / omega0;
+    if (time >= 0) times.push(time);
+    k += 1;
+  }
+  return times;
+}
+
+export function springTable({ m, k, Xmax, phi = 0 }) {
+  const T0 = springT0(m, k);
+  return Array.from({ length: 9 }, (_, index) => {
+    const t = index * T0 / 4;
+    return {
+      k: index,
+      t,
+      ...springState({ m, k, Xmax, phi, t }),
+    };
+  });
+}
+
+export function springEnergyAtX({ m, k, Xmax, x }) {
+  return {
+    Ek: 0.5 * k * (Xmax ** 2 - x ** 2),
+    Ep: 0.5 * k * x ** 2,
+    E: 0.5 * k * Xmax ** 2,
+  };
+}
+
+export function springSpeedAtX({ omega0, Xmax, x }) {
+  const radicand = Xmax ** 2 - x ** 2;
+  if (radicand < 0) {
+    throw new RangeError('Spring displacement cannot exceed its amplitude.');
+  }
+  return omega0 * Math.sqrt(radicand);
+}
+
+export function springMaxima({ m, k, Xmax }) {
+  const omega0 = springOmega0(m, k);
+  const energy = 0.5 * k * Xmax ** 2;
+  return {
+    xMax: Xmax,
+    vMax: omega0 * Xmax,
+    aMax: omega0 ** 2 * Xmax,
+    FMax: k * Xmax,
+    pMax: m * omega0 * Xmax,
+    EkMax: energy,
+    EpMax: energy,
   };
 }
 

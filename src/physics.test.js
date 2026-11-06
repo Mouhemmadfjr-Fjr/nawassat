@@ -10,7 +10,15 @@ import {
   rodInertiaCenter,
   simpleObservables,
   simpleT0,
+  springEnergyAtX,
+  springFresnel,
+  springInitial,
+  springMaxima,
   springState,
+  springPassTimes,
+  springPhaseFromInitial,
+  springSpeedAtX,
+  springTable,
   springOmega0,
   springT0,
   springX0,
@@ -22,6 +30,10 @@ import {
 } from './physics.js';
 
 function assertClose(actual, expected, tolerance = 1e-3) {
+  if (expected === 0) {
+    assert.ok(Math.abs(actual) <= tolerance, `${actual} is not within ${tolerance} of 0`);
+    return;
+  }
   assert.ok(Math.abs(actual - expected) / Math.abs(expected) <= tolerance, `${actual} is not within ${tolerance * 100}% of ${expected}`);
 }
 
@@ -44,6 +56,104 @@ test('spring state keeps the visible displacement and signed forces consistent',
   assert.ok(halfPeriod.F > 0);
   assertClose(Math.abs(halfPeriod.Fs - 5), Math.abs(halfPeriod.F), 1e-12);
   assertClose(halfPeriod.E, 0.5 * 20 * 0.08 ** 2, 1e-12);
+});
+
+test('spring state applies initial phase and exposes frequency and momentum', () => {
+  const state = springState({ m: 2, k: 50, Xmax: 0.1, t: 0.2, phi: Math.PI / 3 });
+  const phase = 1 + Math.PI / 3;
+  assertClose(state.phase, phase, 1e-12);
+  assertClose(state.x, 0.1 * Math.cos(phase), 1e-12);
+  assertClose(state.v, -0.5 * Math.sin(phase), 1e-12);
+  assertClose(state.p, 2 * state.v, 1e-12);
+  assertClose(state.f0, 1 / state.T0, 1e-12);
+  assert.equal(springState({ m: 2, k: 50, Xmax: 0.1, t: 0 }).phi, 0);
+});
+
+test('spring initial conditions and phase inversion cover all start conditions', () => {
+  const Xmax = 0.12;
+  const omega0 = springOmega0(0.5, 20);
+  for (const phi of [-Math.PI / 2, -Math.PI / 3, 0, Math.PI / 3, Math.PI / 2, Math.PI]) {
+    const initial = springInitial({ m: 0.5, k: 20, Xmax, phi });
+    const recovered = springPhaseFromInitial({ x0: initial.x, v: initial.v, Xmax });
+    const difference = Math.atan2(Math.sin(recovered - phi), Math.cos(recovered - phi));
+    assert.ok(Math.abs(difference) < 1e-12, `${recovered} did not recover ${phi}`);
+    assertClose(initial.v, -omega0 * Xmax * Math.sin(phi), 1e-12);
+  }
+  assert.throws(() => springPhaseFromInitial({ x0: 0, v: 0, Xmax }), RangeError);
+  assert.throws(() => springPhaseFromInitial({ x0: Xmax, v: 1, Xmax }), RangeError);
+});
+
+test('Fresnel coordinates, pass times, and two-period spring table are consistent', () => {
+  const fresnel = springFresnel({ Xmax: 0.1, omega0: 2, phi: Math.PI / 3, t: Math.PI / 6 });
+  assertClose(fresnel.Phi, 2 * Math.PI / 3, 1e-12);
+  assertClose(fresnel.PhiWrapped, fresnel.Phi, 1e-12);
+  assertClose(fresnel.uM, 0.1 * Math.sin(fresnel.Phi), 1e-12);
+  assertClose(fresnel.wM, -fresnel.xProj, 1e-12);
+  const times = springPassTimes({ omega0: 2, phi: Math.PI, count: 3 });
+  assert.deepEqual(times, [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4]);
+
+  const table = springTable({ m: 2, k: 50, Xmax: 0.1 });
+  assert.equal(table.length, 9);
+  const normalized = {
+    x: [1, 0, -1, 0, 1, 0, -1, 0, 1],
+    v: [0, -1, 0, 1, 0, -1, 0, 1, 0],
+    a: [-1, 0, 1, 0, -1, 0, 1, 0, -1],
+  };
+  const omega0 = springOmega0(2, 50);
+  table.forEach((column, index) => {
+    assertClose(column.t, index * springT0(2, 50) / 4, 1e-12);
+    assertClose(column.x / 0.1, normalized.x[index], 1e-12);
+    assertClose(column.v / (omega0 * 0.1), normalized.v[index], 1e-12);
+    assertClose(column.a / (omega0 ** 2 * 0.1), normalized.a[index], 1e-12);
+  });
+});
+
+test('spring energy, speed relation, maxima, and application values match the reference', () => {
+  const m = 1;
+  const Xmax = 0.1;
+  const omega0 = Math.PI / 2;
+  const k = m * omega0 ** 2;
+  const total = 0.5 * k * Xmax ** 2;
+  const energyAtThird = springEnergyAtX({ m, k, Xmax, x: Xmax / 3 });
+  assertClose(energyAtThird.E, total, 1e-12);
+  assertClose(energyAtThird.Ek, 8 / 9 * total, 1e-12);
+  assertClose(energyAtThird.Ep, total / 9, 1e-12);
+  assertClose(springSpeedAtX({ omega0, Xmax, x: Xmax / 3 }), omega0 * Xmax * Math.sqrt(8 / 9), 1e-12);
+  assert.throws(() => springSpeedAtX({ omega0, Xmax, x: 2 * Xmax }), RangeError);
+  const maxima = springMaxima({ m, k, Xmax });
+  assert.deepEqual(maxima, {
+    xMax: Xmax,
+    vMax: omega0 * Xmax,
+    aMax: omega0 ** 2 * Xmax,
+    FMax: k * Xmax,
+    pMax: m * omega0 * Xmax,
+    EkMax: total,
+    EpMax: total,
+  });
+
+  assertClose(springT0(2, 50), 2 * Math.PI / 5, 1e-12);
+  assertClose(1 / springT0(2, 50), 0.7957747154594768, 1e-12);
+  assertClose(springT0(18, 50), 3 * springT0(2, 50), 1e-12);
+  assertClose(9.869604401089358 * 1.0132118364233778, 10, 1e-8);
+  assertClose(springT0(1, 2 * Math.PI ** 2), Math.SQRT2, 1e-12);
+});
+
+test('spring oscillator identities hold across a deterministic sample of phases', () => {
+  const m = 0.7;
+  const k = 31;
+  const Xmax = 0.13;
+  const omega0 = springOmega0(m, k);
+  for (let index = 0; index < 100; index += 1) {
+    const phi = -Math.PI + 2 * Math.PI * index / 99;
+    const t = (index * 0.137) % (4 * springT0(m, k));
+    const state = springState({ m, k, Xmax, phi, t });
+    assertClose(state.v ** 2, omega0 ** 2 * (Xmax ** 2 - state.x ** 2), 1e-10);
+    assertClose(state.Ek + state.Ep, 0.5 * k * Xmax ** 2, 1e-10);
+    assertClose(m * G - state.Fs, state.F, 1e-10);
+    const initial = springInitial({ m, k, Xmax, phi });
+    const recovered = springPhaseFromInitial({ x0: initial.x, v: initial.v, Xmax });
+    assert.ok(Math.abs(Math.atan2(Math.sin(recovered - phi), Math.cos(recovered - phi))) < 1e-10);
+  }
 });
 
 test('torsion inertia includes the rod and symmetric point masses', () => {
