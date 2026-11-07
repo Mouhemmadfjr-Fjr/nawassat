@@ -32,15 +32,13 @@ export function createForceArrow(color, radius = 0.035) {
     depthTest: false,
   });
   const shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, 0.76, 12),
+    new THREE.CylinderGeometry(radius, radius, 1, 12),
     material,
   );
-  shaft.position.y = 0.38;
   const head = new THREE.Mesh(
-    new THREE.ConeGeometry(radius * 2.8, 0.24, 12),
+    new THREE.ConeGeometry(radius * 2.8, 1, 12),
     material,
   );
-  head.position.y = 0.88;
   group.add(shaft, head);
   group.renderOrder = 20;
   group.traverse((part) => {
@@ -58,9 +56,19 @@ export function createForceArrow(color, radius = 0.035) {
     direction.copy(vector).normalize();
     group.position.copy(origin);
     group.quaternion.setFromUnitVectors(UP, direction);
-    group.scale.set(1, length, 1);
+    const headLength = Math.min(0.22, length / 2);
+    const shaftLength = length - headLength;
+    group.scale.set(1, 1, 1);
+    shaft.scale.set(1, shaftLength, 1);
+    shaft.position.y = shaftLength / 2;
+    head.scale.set(1, headLength, 1);
+    head.position.y = shaftLength + headLength / 2;
+    group.userData.headLength = headLength;
+    group.userData.shaftLength = shaftLength;
     group.visible = true;
   };
+  group.userData.shaft = shaft;
+  group.userData.head = head;
   group.visible = false;
   return group;
 }
@@ -87,20 +95,56 @@ export function createAxisArrow(from, to, color = COLORS.equilibrium) {
   return group;
 }
 
-export function createLabel(text, { color = '#0f172a', size = 0.48 } = {}) {
+export function createLabel(text, {
+  color = '#0f172a',
+  size = 0.48,
+  vec = false,
+  bar = false,
+  sub = '',
+} = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 144;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Unable to create a canvas context for a scene label.');
   context.font = '700 64px Cairo, Arial';
-  context.textAlign = 'center';
+  context.textAlign = 'left';
   context.textBaseline = 'middle';
+  const textWidth = context.measureText(text).width;
+  const subWidth = sub ? (context.font = '700 40px Cairo, Arial', context.measureText(sub).width) : 0;
+  const combinedWidth = textWidth + (sub ? subWidth + 4 : 0);
+  const textStart = (canvas.width - combinedWidth) / 2;
+  context.font = '700 64px Cairo, Arial';
   context.lineWidth = 9;
   context.strokeStyle = '#fff';
-  context.strokeText(text, 256, 72);
   context.fillStyle = color;
-  context.fillText(text, 256, 72);
+  context.strokeText(text, textStart, 72);
+  context.fillText(text, textStart, 72);
+  if (sub) {
+    const subX = textStart + textWidth + 4;
+    context.font = '700 40px Cairo, Arial';
+    context.strokeText(sub, subX, 92);
+    context.fillText(sub, subX, 92);
+  }
+  if (vec || bar) {
+    const lineStart = textStart + textWidth * 0.12;
+    const lineEnd = textStart + textWidth * 0.9;
+    const lineY = 32;
+    context.beginPath();
+    context.lineWidth = 6;
+    context.strokeStyle = color;
+    context.moveTo(lineStart, lineY);
+    context.lineTo(lineEnd, lineY);
+    context.stroke();
+    if (vec) {
+      context.beginPath();
+      context.lineWidth = 5;
+      context.moveTo(lineEnd - 12, lineY - 10);
+      context.lineTo(lineEnd, lineY);
+      context.lineTo(lineEnd - 12, lineY + 10);
+      context.stroke();
+    }
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -113,7 +157,11 @@ export function createLabel(text, { color = '#0f172a', size = 0.48 } = {}) {
   return sprite;
 }
 
-export function createDimensionLine(a, b, { label = '', offset = [0.2, 0, 0] } = {}) {
+export function createDimensionLine(a, b, {
+  label = '',
+  labelOptions = {},
+  offset = [0.2, 0, 0],
+} = {}) {
   const group = new THREE.Group();
   const material = new THREE.LineBasicMaterial({ color: '#334155', depthTest: false });
   const geometry = new THREE.BufferGeometry();
@@ -121,7 +169,7 @@ export function createDimensionLine(a, b, { label = '', offset = [0.2, 0, 0] } =
   const line = new THREE.LineSegments(geometry, material);
   line.renderOrder = 15;
   group.add(line);
-  const caption = label ? createLabel(label, { size: 0.36 }) : null;
+  const caption = label ? createLabel(label, { size: 0.36, ...labelOptions }) : null;
   if (caption) group.add(caption);
 
   group.set = (start, end) => {
