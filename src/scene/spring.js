@@ -539,6 +539,5 @@ export function createSpringPendulum(xStage = -5.7) {
     stats,
     debug,
     get time() { return time; },
-    theoryHTML: '<p>x₀ = mg/k</p><p>x(t) = X<sub>max</sub> cos(ω₀t), &nbsp; ω₀ = √(k/m)</p><p>F = −kx, &nbsp; E = ½kX<sub>max</sub>²</p>',
   };
 }

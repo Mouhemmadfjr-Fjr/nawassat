@@ -145,6 +145,80 @@ const sourceLawContent = {
     </section>`,
 };
 
+const springTheoryHTML = `
+  <div class="spring-theory">
+    <details open>
+      <summary>1) دلالات الرموز (ص8)</summary>
+      <div class="law-table-wrap">
+        <table class="spring-theory-symbols">
+          <thead><tr><th>الرمز</th><th>المعنى</th><th>الواحدة</th></tr></thead>
+          <tbody>
+            <tr><td><span class="bar">x</span></td><td>المطال في اللحظة t (موضع الجسم)</td><td>m</td></tr>
+            <tr><td>X<sub>max</sub></td><td>المطال الأعظمي (سعة الاهتزاز)</td><td>m</td></tr>
+            <tr><td>ω₀</td><td>النبض الخاص للحركة</td><td>rad·s⁻¹</td></tr>
+            <tr><td>(ω₀t + <span class="bar">φ</span>)</td><td>طور الحركة في اللحظة t</td><td>rad</td></tr>
+            <tr><td><span class="bar">φ</span></td><td>الطور الابتدائي في اللحظة t = 0</td><td>rad</td></tr>
+            <tr><td colspan="3">ندعو كلاً من <span class="bar">φ</span> وω₀ وX<sub>max</sub> <strong>ثوابت الحركة</strong>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <details>
+      <summary>2) العلاقة بين الحركة الدائرية المنتظمة والحركة التوافقية البسيطة (تمثيل فرينل) (ص8)</summary>
+      <ul>
+        <li>الطور الابتدائي للحركة <span class="bar">φ</span> هو الزاوية بين الشعاع OM والمحور x′x في اللحظة t = 0.</li>
+        <li>طور الحركة (ω₀t + <span class="bar">φ</span>) هو الزاوية بين الشعاع OM والمحور x′x في اللحظة t.</li>
+        <li>سعة الحركة X<sub>max</sub> هي طويلة الشعاع OM الثابتة عند الدوران.</li>
+        <li>النبض الخاص للحركة ω₀ <strong>يقابل</strong> السرعة الزاوية الثابتة التي تدور بها النقطة M.</li>
+        <li>مطال الحركة <span class="bar">x</span> هو مسقط الشعاع OM على المحور x′x وهو متغير بتغير الزمن.</li>
+        <li>النسبة: <span class="theory-equation">cos(ω₀t + <span class="bar">φ</span>) = <span class="bar">x</span> / X<sub>max</sub></span>، ومن الشكل:
+          <strong class="theory-equation"><span class="bar">x</span> = X<sub>max</sub> cos(ω₀t + <span class="bar">φ</span>)</strong>.
+        </li>
+        <li>التابع الزمني لحركة المسقط تابع جيبي، لذلك تسمى الحركة <strong>جيبية انسحابية (توافقية بسيطة)</strong>.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>3) استنتاج طبيعة الحركة والدور (السؤال النظري 2، ص8)</summary>
+      <div class="spring-theory-equations">
+        <p><span class="vector">F⃗</span> = m·<span class="bar">a</span> = −k·<span class="bar">x</span> ، &nbsp; <span class="bar">a</span> = (<span class="bar">x</span>)″ₜ</p>
+        <p>m (<span class="bar">x</span>)″ₜ = −k <span class="bar">x</span> &nbsp;⇒&nbsp; (<span class="bar">x</span>)″ₜ = −(k/m) <span class="bar">x</span> …(1) &nbsp; معادلة تفاضلية من المرتبة الثانية تقبل حلاً جيبياً</p>
+        <p><span class="bar">x</span> = X<sub>max</sub> cos(ω₀t + <span class="bar">φ</span>)</p>
+        <p><span class="bar">v</span> = (<span class="bar">x</span>)′ₜ = −ω₀X<sub>max</sub> sin(ω₀t + <span class="bar">φ</span>)</p>
+        <p>(<span class="bar">x</span>)″ₜ = −ω₀²X<sub>max</sub> cos(ω₀t + <span class="bar">φ</span>) = −ω₀² <span class="bar">x</span> …(2)</p>
+        <p>(1) و(2) ⇒ ω₀² = k/m ⇒ ω₀ = √(k/m) &gt; 0 &nbsp; (k وm موجبان)</p>
+        <p>طبيعة الحركة: جيبية انسحابية &nbsp;&nbsp; T₀ = 2π/ω₀ = 2π√(m/k)</p>
+      </div>
+    </details>
+    <details>
+      <summary>4) عناصر قوة الإرجاع (ص7)</summary>
+      <p>نقطة التأثير: مركز عطالة الجسم الصلب. الحامل: المستقيم الذي يرسمه مركز العطالة (محور النابض). الجهة: نحو مركز التوازن O دوماً. الشدة: |<span class="vector">F⃗</span>| = |−k<span class="bar">x</span>|.</p>
+      <p>«محصلة القوى في مركز عطالة الجسم في كل لحظة هي قوة إرجاع تعيد الجسم إلى مركز الاهتزاز دوماً، وتتناسب شدتها طرداً مع المطال <span class="bar">x</span> وتعاكسه بالإشارة».</p>
+      <p class="theory-equation"><span class="vector">F⃗</span> = −k·<span class="bar">x</span></p>
+    </details>
+    <details>
+      <summary>5) الدور وخصائصه (ص9، 17)</summary>
+      <p class="theory-equation">T₀ = 2π√(m/k)</p>
+      <p>لا يتعلق بسعة الاهتزاز X<sub>max</sub> ولا بتسارع الجاذبية g، ويتناسب طرداً مع الجذر التربيعي لكتلة الجسم المهتز m وعكساً مع الجذر التربيعي لثابت صلابة النابض k.</p>
+      <p class="theory-equation">x₀ = mg/k &nbsp; ، &nbsp; k = mω₀² = 4π²m/T₀² &nbsp; ، &nbsp; x₀ = g/ω₀²</p>
+    </details>
+    <details>
+      <summary>6) جدول ملخص التوابع (ص19)</summary>
+      <div class="spring-theory-equations">
+        <p><span class="bar">x</span> = X cos(ω₀t + <span class="bar">φ</span>) ؛ <span class="bar">v</span> = −ω₀X sin(…) ، v<sub>max</sub> = ω₀X</p>
+        <p><span class="bar">a</span> = −ω₀²<span class="bar">x</span> ، a<sub>max</sub> = ω₀²X ؛ <span class="vector">F⃗</span> = −k<span class="bar">x</span> ، F<sub>max</sub> = kX</p>
+        <p><span class="vector">p⃗</span> = m<span class="bar">v</span> ؛ E<sub>p</sub> = ½kx² ؛ E<sub>k</sub> = ½mv²</p>
+        <p>E<sub>tot</sub> = ½kX² = ½mω₀²X² ؛ v = ±ω₀√(X²−<span class="bar">x</span>²)</p>
+        <p>المواضع الخاصة:</p>
+        <ul>
+          <li><span class="bar">x</span> = 0 ⇒ v = v<sub>max</sub>، <span class="bar">a</span> = 0، E<sub>k</sub> = E<sub>tot</sub>.</li>
+          <li><span class="bar">x</span> = ±X ⇒ v = 0، |<span class="bar">a</span>| = a<sub>max</sub>، E<sub>p</sub> = E<sub>tot</sub>.</li>
+          <li><span class="bar">x</span> = ±X/√2 ⇒ E<sub>k</sub> = E<sub>p</sub>.</li>
+          <li><span class="bar">x</span> = −X/2 ⇒ E<sub>k</sub> = (3/4)E<sub>tot</sub>.</li>
+        </ul>
+      </div>
+    </details>
+  </div>`;
+
 const comparisonData = {
   spring: {
     name: 'النواس المرن',
@@ -646,11 +720,13 @@ export function createUI(pendulums, actions) {
     }).join('');
     app.querySelectorAll('.energy-row').forEach((row) => row.classList.toggle('energy-hidden', !state.showEnergy));
 
-    infoBox.innerHTML = visibleModes.map((mode) => `
-      <section class="theory-group"><h4>${modeTitles[mode]}</h4>${pendulums[mode].theoryHTML}
+    infoBox.innerHTML = visibleModes.map((mode) => {
+      const theoryHTML = mode === 'spring' ? springTheoryHTML : pendulums[mode].theoryHTML;
+      return `<section class="theory-group"><h4>${modeTitles[mode]}</h4>${theoryHTML}
         ${['simple', 'compound'].includes(mode) && pendulums[mode].params.thetaMax > 0.24
-    ? '<p class="large-angle-badge">سعة كبيرة: الحركة غير جيبية</p>'
-    : ''}</section>`).join('');
+        ? '<p class="large-angle-badge">سعة كبيرة: الحركة غير جيبية</p>'
+        : ''}</section>`;
+    }).join('');
   }
 
   function syncControls() {

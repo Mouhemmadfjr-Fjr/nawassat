@@ -1879,6 +1879,36 @@ footer { color: #5a685f; }
 .spring-table tbody th { color: var(--graph-primary); }
 .spring-table td.current-column { background: color-mix(in srgb, var(--graph-cursor) 18%, var(--panel)); }
 
+.bar { text-decoration: overline; }
+.vector { white-space: nowrap; }
+.spring-theory details {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.spring-theory details:last-child { border-bottom: 0; }
+.spring-theory summary {
+  color: var(--text);
+  cursor: pointer;
+  font-weight: 800;
+}
+.spring-theory p, .spring-theory li { line-height: 1.8; }
+.spring-theory ul { padding-inline-start: 22px; }
+.spring-theory-symbols { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.spring-theory-symbols th, .spring-theory-symbols td {
+  padding: 6px;
+  border: 1px solid var(--line);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.spring-theory-symbols th { color: var(--text); }
+.spring-theory-equations {
+  direction: ltr;
+  text-align: center;
+  unicode-bidi: isolate;
+}
+.spring-theory-equations p { overflow-wrap: anywhere; }
+.theory-equation { direction: ltr; unicode-bidi: isolate; }
+
 @media (prefers-color-scheme: dark) {
   .spring-graphs {
     --graph-axis: #94a3b8;
