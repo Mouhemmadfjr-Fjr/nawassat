@@ -116,7 +116,7 @@ const clock = new THREE.Clock();
 let refreshElapsed = 0;
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt = clock.getDelta();
   const flags = {
     play: ui.state.play,
     showForces: ui.state.showForces,
@@ -124,7 +124,8 @@ function animate() {
     detail: activeMode !== 'all',
     showFresnel: ui.state.showFresnel,
   };
-  Object.values(pendulums).forEach((pendulum) => pendulum.update(dt, flags));
+  const scaledDt = dt * ui.state.timeScale;
+  Object.values(pendulums).forEach((pendulum) => pendulum.update(scaledDt, flags));
   refreshElapsed += dt;
   if (refreshElapsed >= 1 / 30) {
     refreshElapsed = 0;

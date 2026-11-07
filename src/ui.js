@@ -471,6 +471,14 @@ export function createUI(pendulums, actions) {
             <button class="tool-btn accent" id="toggle-energy" type="button">إخفاء الطاقة</button>
             <button class="tool-btn secondary" id="front-view" type="button">منظر أمامي</button>
             <button class="tool-btn accent" id="toggle-fresnel" type="button">إخفاء تمثيل فرينل</button>
+            <div class="time-scale-controls" role="group" aria-label="مقياس زمن المحاكاة">
+              <span>مقياس الزمن</span>
+              <button type="button" data-time-scale="1" aria-pressed="true">×1</button>
+              <button type="button" data-time-scale="0.5" aria-pressed="false">×0.5</button>
+              <button type="button" data-time-scale="0.25" aria-pressed="false">×0.25</button>
+              <button type="button" data-time-scale="0.1" aria-pressed="false">×0.1</button>
+              <output id="time-scale-badge" hidden aria-live="polite"></output>
+            </div>
           </div>
           <div class="controls" id="controls-grid"></div>
         </section>
@@ -497,8 +505,10 @@ export function createUI(pendulums, actions) {
     showForces: true,
     showEnergy: true,
     showFresnel: true,
+    timeScale: 1,
   };
   const controls = [];
+  let renderedTheoryKey = '';
 
   function syncFresnelLayout() {
     document.body.classList.toggle(
@@ -720,13 +730,19 @@ export function createUI(pendulums, actions) {
     }).join('');
     app.querySelectorAll('.energy-row').forEach((row) => row.classList.toggle('energy-hidden', !state.showEnergy));
 
-    infoBox.innerHTML = visibleModes.map((mode) => {
-      const theoryHTML = mode === 'spring' ? springTheoryHTML : pendulums[mode].theoryHTML;
-      return `<section class="theory-group"><h4>${modeTitles[mode]}</h4>${theoryHTML}
-        ${['simple', 'compound'].includes(mode) && pendulums[mode].params.thetaMax > 0.24
-        ? '<p class="large-angle-badge">سعة كبيرة: الحركة غير جيبية</p>'
-        : ''}</section>`;
-    }).join('');
+    const theoryKey = visibleModes.map((mode) => `${mode}:${
+      ['simple', 'compound'].includes(mode) && pendulums[mode].params.thetaMax > 0.24
+    }`).join('|');
+    if (theoryKey !== renderedTheoryKey) {
+      infoBox.innerHTML = visibleModes.map((mode) => {
+        const theoryHTML = mode === 'spring' ? springTheoryHTML : pendulums[mode].theoryHTML;
+        return `<section class="theory-group"><h4>${modeTitles[mode]}</h4>${theoryHTML}
+          ${['simple', 'compound'].includes(mode) && pendulums[mode].params.thetaMax > 0.24
+          ? '<p class="large-angle-badge">سعة كبيرة: الحركة غير جيبية</p>'
+          : ''}</section>`;
+      }).join('');
+      renderedTheoryKey = theoryKey;
+    }
   }
 
   function syncControls() {
@@ -776,11 +792,16 @@ export function createUI(pendulums, actions) {
     state.showForces = true;
     state.showEnergy = true;
     state.showFresnel = true;
+    state.timeScale = 1;
     syncFresnelLayout();
     app.querySelector('#toggle-play').textContent = 'إيقاف مؤقت';
     app.querySelector('#toggle-forces').textContent = 'إخفاء القوى';
     app.querySelector('#toggle-energy').textContent = 'إخفاء الطاقة';
     app.querySelector('#toggle-fresnel').textContent = 'إخفاء تمثيل فرينل';
+    app.querySelectorAll('[data-time-scale]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.timeScale) === state.timeScale));
+    });
+    app.querySelector('#time-scale-badge').hidden = true;
     actions.reset();
     refreshValues();
   });
@@ -801,6 +822,17 @@ export function createUI(pendulums, actions) {
       : 'إظهار تمثيل فرينل';
     syncFresnelLayout();
     actions.frontView(state.activeMode, state.showFresnel);
+  });
+  app.querySelectorAll('[data-time-scale]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.timeScale = Number(button.dataset.timeScale);
+      app.querySelectorAll('[data-time-scale]').forEach((option) => {
+        option.setAttribute('aria-pressed', String(option === button));
+      });
+      const badge = app.querySelector('#time-scale-badge');
+      badge.hidden = state.timeScale === 1;
+      badge.textContent = state.timeScale === 1 ? '' : `تباطؤ ×${state.timeScale}`;
+    });
   });
 
   setMode(state.activeMode);
