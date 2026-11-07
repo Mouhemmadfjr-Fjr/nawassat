@@ -1,4 +1,5 @@
 import einsteinArtwork from './scene/عالِم الفيزياء ومعادلات النجاح.png';
+import { createSpringGraphs } from './graphs.js';
 import { springInitial, springPhaseFromInitial } from './physics.js';
 
 const controlDefinitions = {
@@ -401,7 +402,11 @@ export function createUI(pendulums, actions) {
         </section>
 
         <aside class="side-stack" id="side-stack">
-          <section class="panel" id="metrics"><h3>القيم اللحظية</h3><div id="stat-grid"></div></section>
+          <section class="panel" id="metrics">
+            <h3>القيم اللحظية</h3>
+            <div id="stat-grid"></div>
+            <div id="spring-graphs" class="spring-graphs" aria-label="رسوم وجدول النواس المرن"></div>
+          </section>
           <section class="panel" id="theory"><h3>العلاقات النظرية</h3><div id="info-box"></div></section>
         </aside>
       </div>
@@ -411,6 +416,7 @@ export function createUI(pendulums, actions) {
   const statGrid = app.querySelector('#stat-grid');
   const infoBox = app.querySelector('#info-box');
   const spring = pendulums.spring;
+  const springGraphs = createSpringGraphs(app.querySelector('#spring-graphs'), spring);
   const state = {
     activeMode: 'spring',
     play: true,
@@ -627,6 +633,9 @@ export function createUI(pendulums, actions) {
   function refreshValues() {
     refreshSpringInitial();
     const visibleModes = state.activeMode === 'all' ? Object.keys(pendulums) : [state.activeMode];
+    const springGraphRoot = app.querySelector('#spring-graphs');
+    springGraphRoot.hidden = state.activeMode !== 'spring';
+    if (!springGraphRoot.hidden) springGraphs.refresh();
     statGrid.innerHTML = visibleModes.map((mode) => {
       const { rows } = pendulums[mode].stats();
       return `<section class="stat-group"><h4>${modeTitles[mode]}</h4><div class="stat-rows">${rows.map(([label, value, unit]) => `

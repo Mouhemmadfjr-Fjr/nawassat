@@ -1799,3 +1799,102 @@ footer { color: #5a685f; }
     box-shadow: 0 0 34px rgba(245, 177, 64, .2), 0 20px 42px rgba(0, 0, 0, .25);
   }
 }
+
+.spring-graphs {
+  --graph-axis: #475569;
+  --graph-grid: rgba(100, 116, 139, .25);
+  --graph-text: #475569;
+  --graph-primary: #0284c7;
+  --graph-secondary: #db2777;
+  --graph-reference: #16a34a;
+  --graph-cursor: #d97706;
+  margin-top: 18px;
+  min-width: 0;
+  color: var(--text);
+}
+
+.spring-graphs[hidden] { display: none; }
+
+.spring-graph-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.spring-graph-tabs button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: .75rem;
+  cursor: pointer;
+}
+
+.spring-graph-tabs button[aria-selected="true"] {
+  border-color: var(--graph-primary);
+  background: color-mix(in srgb, var(--graph-primary) 12%, var(--panel));
+  color: var(--graph-primary);
+}
+
+.spring-graph-tabs button:focus-visible {
+  outline: 2px solid var(--graph-primary);
+  outline-offset: 2px;
+}
+
+.spring-chart-canvas {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 220px;
+  touch-action: pan-y;
+}
+
+.spring-chart-tooltip {
+  display: block;
+  min-height: 1.5em;
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: .73rem;
+  direction: ltr;
+  text-align: center;
+}
+
+.spring-table-wrap { min-width: 0; margin-top: 8px; }
+.spring-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .67rem; }
+.spring-table caption { padding: 5px 0; color: var(--soft); font-weight: 700; }
+.spring-table th, .spring-table td {
+  padding: 4px 1px;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.35;
+}
+.spring-table th:first-child { width: 32px; }
+.spring-table thead th { color: var(--text); font-weight: 700; }
+.spring-table tbody th { color: var(--graph-primary); }
+.spring-table td.current-column { background: color-mix(in srgb, var(--graph-cursor) 18%, var(--panel)); }
+
+@media (prefers-color-scheme: dark) {
+  .spring-graphs {
+    --graph-axis: #94a3b8;
+    --graph-grid: rgba(148, 163, 184, .25);
+    --graph-text: #cbd5e1;
+    --graph-primary: #38bdf8;
+    --graph-secondary: #f472b6;
+    --graph-reference: #4ade80;
+    --graph-cursor: #fbbf24;
+  }
+}
+
+@media (max-width: 600px) {
+  .spring-graph-tabs { gap: 4px; }
+  .spring-graph-tabs button { padding: 6px 4px; font-size: .65rem; }
+  .spring-table { font-size: clamp(.42rem, 1.65vw, .62rem); }
+  .spring-table th, .spring-table td { padding: 3px 0; }
+  .spring-table th:first-child { width: 24px; }
+}
