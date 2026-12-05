@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">مختبر النواسات الأربع</string>
+    <string name="title_activity_main">مختبر النواسات الأربع</string>
+    <string name="package_name">com.nwassat.pendulums</string>
+    <string name="custom_url_scheme">com.nwassat.pendulums</string>
+</resources>

@@ -156,11 +156,12 @@ export function torsionT0(k, I) {
   return 2 * Math.PI * Math.sqrt(I / k);
 }
 
-export function torsionState({ M, L, m, r, k, thetaMax, t }) {
+export function torsionState({ M, L, m, r, k, thetaMax, t, phi = 0 }) {
   const I = torsionInertia({ M, L, m, r });
   const omega0 = torsionOmega0(k, I);
-  const theta = thetaMax * Math.cos(omega0 * t);
-  const omega = -omega0 * thetaMax * Math.sin(omega0 * t);
+  const phase = omega0 * t + phi;
+  const theta = thetaMax * Math.cos(phase);
+  const omega = -omega0 * thetaMax * Math.sin(phase);
   const alpha = -(omega0 ** 2) * theta;
   const torque = -k * theta;
   const Ep = 0.5 * k * theta ** 2;
@@ -170,6 +171,7 @@ export function torsionState({ M, L, m, r, k, thetaMax, t }) {
     I,
     omega0,
     T0: torsionT0(k, I),
+    phase,
     theta,
     omega,
     alpha,
@@ -198,12 +200,20 @@ export function simpleObservables({ L, m, g, theta, omega }) {
   };
 }
 
-export function compoundProps({ M, l, f, mp = 0 }) {
+export function compoundProps({
+  M,
+  l,
+  f,
+  mp = 0,
+  r1 = l * (1 - f),
+  mp2 = 0,
+  r2 = l * (0.55 - f),
+}) {
   const yRod = l / 2 - f * l;
-  const yEnd = l - f * l;
-  const m = M + mp;
-  const d = (M * yRod + mp * yEnd) / m;
-  const I = rodInertiaCenter(M, l) + M * yRod ** 2 + mp * yEnd ** 2;
+  const m = M + mp + mp2;
+  const d = (M * yRod + mp * r1 + mp2 * r2) / m;
+  const I = rodInertiaCenter(M, l) + M * yRod ** 2
+    + mp * r1 ** 2 + mp2 * r2 ** 2;
   const omega0 = Math.sqrt(m * G * d / I);
   const T0 = 2 * Math.PI * Math.sqrt(I / (m * G * d));
   const Leq = I / (m * d);

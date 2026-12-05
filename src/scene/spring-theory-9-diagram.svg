@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" role="img" aria-labelledby="title description">
+  <title id="title">حالتي انفصال الجسم عن النابض الشاقولي</title>
+  <desc id="description">في الحالة أ ينفصل الجسم عند مركز الاهتزاز بسرعة نحو الأعلى، وفي الحالة ب ينفصل عند المطال الأعظمي الموجب من السكون. تسارع الجسم بعد الانفصال نحو الأسفل.</desc>
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse">
+      <path d="M0 0 8 4 0 8z" fill="#67e8f9"/>
+    </marker>
+    <marker id="arrow-gold" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse">
+      <path d="M0 0 8 4 0 8z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse">
+      <path d="M0 0 8 4 0 8z" fill="#fb7185"/>
+    </marker>
+  </defs>
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <rect x="10" y="10" width="340" height="340" rx="14" fill="#102235" stroke="#31516a" stroke-width="2"/>
+    <rect x="370" y="10" width="340" height="340" rx="14" fill="#102235" stroke="#31516a" stroke-width="2"/>
+
+    <text x="180" y="40" fill="#f1f5f9" font-size="18" font-weight="700" direction="rtl">أ — مركز الاهتزاز</text>
+    <path d="M105 66h150m-140 0v8m20-8v8m20-8v8m20-8v8m20-8v8m20-8v8m20-8v8" stroke="#94a3b8" stroke-width="3"/>
+    <path d="M180 74v8l-11 7 22 9-22 9 22 9-22 9 11 7v-17" fill="none" stroke="#67e8f9" stroke-width="4" stroke-linejoin="round"/>
+    <line x1="86" y1="154" x2="280" y2="154" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 6"/>
+    <rect x="148" y="133" width="64" height="42" rx="5" fill="#fbbf24" stroke="#fde68a" stroke-width="2"/>
+    <text x="180" y="160" fill="#422006" font-size="17" font-weight="700">m</text>
+    <text x="293" y="160" fill="#f1f5f9" font-size="16">O</text>
+    <line x1="119" y1="158" x2="119" y2="96" stroke="#67e8f9" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="95" y="112" fill="#67e8f9" font-size="15" font-style="italic">v₀ &lt; 0</text>
+    <line x1="247" y1="164" x2="247" y2="222" stroke="#fb7185" stroke-width="3" marker-end="url(#arrow-red)"/>
+    <text x="247" y="243" fill="#fb7185" font-size="16">g</text>
+    <text x="180" y="316" fill="#cbd5e1" font-size="14" direction="rtl">سرعة ابتدائية صاعدة وتسارع نحو الأسفل</text>
+
+    <text x="540" y="40" fill="#f1f5f9" font-size="18" font-weight="700" direction="rtl">ب — المطال الأعظمي الموجب</text>
+    <path d="M465 66h150m-140 0v8m20-8v8m20-8v8m20-8v8m20-8v8m20-8v8m20-8v8" stroke="#94a3b8" stroke-width="3"/>
+    <path d="M540 74v10l-11 8 22 10-22 10 22 10-22 10 11 8v40" fill="none" stroke="#67e8f9" stroke-width="4" stroke-linejoin="round"/>
+    <line x1="446" y1="154" x2="640" y2="154" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 6"/>
+    <rect x="508" y="190" width="64" height="42" rx="5" fill="#fbbf24" stroke="#fde68a" stroke-width="2"/>
+    <text x="540" y="217" fill="#422006" font-size="17" font-weight="700">m</text>
+    <text x="653" y="160" fill="#f1f5f9" font-size="16">O</text>
+    <line x1="625" y1="158" x2="625" y2="208" stroke="#fbbf24" stroke-width="2" marker-start="url(#arrow-gold)" marker-end="url(#arrow-gold)"/>
+    <text x="660" y="183" fill="#fbbf24" font-size="15" font-style="italic">+Xₘₐₓ</text>
+    <text x="540" y="256" fill="#67e8f9" font-size="15" font-style="italic">v₀ = 0</text>
+    <line x1="584" y1="232" x2="584" y2="282" stroke="#fb7185" stroke-width="3" marker-end="url(#arrow-red)"/>
+    <text x="584" y="302" fill="#fb7185" font-size="16">g</text>
+    <text x="540" y="330" fill="#cbd5e1" font-size="14" direction="rtl">ينفصل من السكون ثم يسقط سقوطاً حراً</text>
+  </g>
+</svg>

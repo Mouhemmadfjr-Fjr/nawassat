@@ -4,38 +4,47 @@ import {
   COLORS,
   createArcArrow,
   createDashedLine,
+  createDimensionLine,
   createForceArrow,
+  createGlossMaterial,
   createLabel,
   createMaterial,
+  createMetalMaterial,
 } from './common.js';
 
-export const torsionDefaults = Object.freeze({ M: 0.2, L: 0.4, m: 0.05, r: 0.15, k: 0.06, thetaMax: 0.6 });
+export const torsionDefaults = Object.freeze({ M: 0, L: 1, m: 0.2, r: 0.5, k: 0.1, thetaMax: 0.5 });
 
 export function createTorsionPendulum(xStage = -1.9) {
   const params = { ...torsionDefaults };
   const defaults = { ...torsionDefaults };
   const group = new THREE.Group();
   group.position.x = xStage;
-  const scale = 4;
+  const scale = 4.4;
   const ceilingY = 2.45;
   const rotorY = 0.62;
   let time = 0;
   const rodLength = () => scale * params.L;
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.3), createMaterial('#475569'));
+  const frameMaterial = createGlossMaterial('#385348', { roughness: 0.42, metalness: 0.4, clearcoat: 0.45 });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.3), frameMaterial);
   beam.position.y = ceilingY;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 1.15), createMaterial('#475569'));
-  base.position.y = -2.05;
-  const posts = [-1.12, 1.12].map((x) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.13, 4.5, 0.13), createMaterial('#64748b'));
-    post.position.set(x, 0.2, 0);
-    return post;
-  });
-  group.add(beam, base, ...posts);
+  const ceilingCable = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 2.33, 12),
+    createMetalMaterial('#6b7772', { roughness: 0.38 }),
+  );
+  ceilingCable.position.set(0, 3.615, 0);
+  const ceilingPlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20),
+    createMetalMaterial('#8d9691', { roughness: 0.3 }),
+  );
+  ceilingPlate.position.set(0, 4.75, 0);
+  group.add(beam, ceilingCable, ceilingPlate);
 
   const rotor = new THREE.Group();
   rotor.position.y = rotorY;
   group.add(rotor);
-  const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, ceilingY - rotorY, 12), createMaterial('#334155'));
+  let initialPhase = 0;
+  const wireMaterial = createMetalMaterial('#6b7772', { roughness: 0.34 });
+  const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, ceilingY - rotorY, 12), wireMaterial);
   wire.position.set(0, (ceilingY + rotorY) / 2, 0);
   group.add(wire);
 
@@ -62,36 +71,80 @@ export function createTorsionPendulum(xStage = -1.9) {
   ]);
   group.add(axisLine);
   const deltaLabel = createLabel('Δ');
-  deltaLabel.position.set(0.15, 2.02, 0.12);
+  deltaLabel.position.set(0.12, 2.18, 0.08);
   group.add(deltaLabel);
 
   const rod = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 0.075, 0.1),
-    createMaterial('#f59e0b', { metalness: 0.47 }),
+    new THREE.CylinderGeometry(0.058, 0.058, 1, 24),
+    createMetalMaterial('#c08a3e', { roughness: 0.26, metalness: 1 }),
   );
+  rod.rotation.z = Math.PI / 2;
+  rod.userData.torsionPart = 'rod';
   rotor.add(rod);
-  const endMasses = [new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), createMaterial('#0f766e'))];
+  const endMasses = [new THREE.Mesh(
+    new THREE.SphereGeometry(1, 24, 18),
+    createGlossMaterial('#0f766e', { roughness: 0.2, metalness: 0.35, clearcoat: 0.9 }),
+  )];
   const secondMass = endMasses[0].clone();
+  endMasses[0].userData.torsionPart = 'mass';
+  secondMass.userData.torsionPart = 'mass';
   rotor.add(...endMasses, secondMass);
-  const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.13, 16), createMaterial('#334155'));
+  const spindle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.13, 16),
+    createMetalMaterial('#6b7772', { roughness: 0.34 }),
+  );
   rotor.add(spindle);
-  const index = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), createMaterial(COLORS.restoring));
+  const index = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 14, 12),
+    createGlossMaterial(COLORS.restoring, { roughness: 0.22, clearcoat: 0.8 }),
+  );
   index.position.set(rodLength() / 2, 0.035, 0);
   rotor.add(index);
 
-  const weightArrow = createForceArrow(COLORS.weight);
-  const tensionArrow = createForceArrow(COLORS.tension);
-  group.add(weightArrow, tensionArrow);
-  const gravityLabel = createLabel('w', { color: COLORS.weight });
-  const tensionLabel = createLabel('T', { color: COLORS.tension });
+  const rodLengthMeasure = createDimensionLine(new THREE.Vector3(-0.5, 0, 0), new THREE.Vector3(0.5, 0, 0), {
+    label: 'L',
+    labelOptions: { size: 0.4 },
+    offset: [0, -0.2, 0.1],
+  });
+  const leftRadiusMeasure = createDimensionLine(new THREE.Vector3(), new THREE.Vector3(-0.5, 0, 0), {
+    label: 'r',
+    labelOptions: { size: 0.38 },
+    offset: [0, 0.12, 0.12],
+  });
+  const rightRadiusMeasure = createDimensionLine(new THREE.Vector3(), new THREE.Vector3(0.5, 0, 0), {
+    label: 'r',
+    labelOptions: { size: 0.38 },
+    offset: [0, -0.08, 0.12],
+  });
+  rotor.add(rodLengthMeasure, leftRadiusMeasure, rightRadiusMeasure);
+
+  const rodMassLabel = createLabel('M', { size: 0.4 });
+  const massLabels = [createLabel('m', { size: 0.38 }), createLabel('m', { size: 0.38 })];
+  rotor.add(rodMassLabel, ...massLabels);
+  const wireConstantLabel = createLabel('k', { size: 0.4 });
+  const inertiaLabel = createLabel('IΔ', { size: 0.38 });
+  const thetaMaxLabel = createLabel('θₘₐₓ', { size: 0.38 });
+  group.add(wireConstantLabel, inertiaLabel, thetaMaxLabel);
+
+  const weightArrow = createForceArrow(COLORS.weight, 0.06);
+  const tensionArrow = createForceArrow(COLORS.tension, 0.06);
+  const restoringForceArrows = [
+    createForceArrow(COLORS.restoring, 0.06),
+    createForceArrow(COLORS.restoring, 0.06),
+  ];
+  group.add(weightArrow, tensionArrow, ...restoringForceArrows);
+  const gravityLabel = createLabel('w', { color: COLORS.weight, vec: true });
+  const tensionLabel = createLabel('T', { color: COLORS.tension, vec: true });
   const thetaArc = createArcArrow({ radius: 1.05, axis: 'y', color: COLORS.restoring });
   const gammaArc = createArcArrow({ radius: 0.42, axis: 'y', color: COLORS.restoring });
   group.add(gravityLabel, tensionLabel, thetaArc, gammaArc);
   const thetaLabel = createLabel('θ');
-  const gammaLabel = createLabel('Γ', { color: COLORS.restoring });
-  group.add(thetaLabel, gammaLabel);
+  const gammaLabel = createLabel('Γ', { color: COLORS.restoring, vec: true, sub: 'η⃗/Δ' });
+  const restoringForceLabel = createLabel('F', { color: COLORS.restoring, vec: true, size: 0.4 });
+  const alphaLabel = createLabel('α', { color: COLORS.restoring, size: 0.38 });
+  group.add(thetaLabel, gammaLabel, restoringForceLabel, alphaLabel);
   group.userData = {
-    arrows: { w: weightArrow, T: tensionArrow, Gamma: gammaArc },
+    arrows: { w: weightArrow, T: tensionArrow, F: restoringForceArrows, Gamma: gammaArc },
     rotor,
     rod,
     masses: [endMasses[0], secondMass],
@@ -100,7 +153,7 @@ export function createTorsionPendulum(xStage = -1.9) {
   };
 
   function stats() {
-    const state = torsionState({ ...params, t: time });
+    const state = torsionState({ ...params, t: time, phi: initialPhase });
     return {
       Irod: params.M * params.L ** 2 / 12,
       ...state,
@@ -111,9 +164,12 @@ export function createTorsionPendulum(xStage = -1.9) {
       potentialEnergy: state.Ep,
       kineticEnergy: state.Ek,
       energy: state.E,
+      phi: initialPhase,
+      tension: (params.M + 2 * params.m) * G,
+      restoringForce: params.L > 0 ? Math.abs(state.torque) / params.L : 0,
       weight: (params.M + 2 * params.m) * G,
       rows: [
-        ['I<sub>rod</sub>', params.M * params.L ** 2 / 12, 'kg·m²'],
+        ['I<sub dir="rtl">ساق</sub>', params.M * params.L ** 2 / 12, 'kg·m²'],
         ['I<sub>Δ</sub>', state.I, 'kg·m²'],
         ['k', params.k, 'N·m/rad'],
         ['ω₀', state.omega0, 'rad/s'],
@@ -121,7 +177,7 @@ export function createTorsionPendulum(xStage = -1.9) {
         ['θ', state.theta, 'rad'],
         ['θ̇', state.omega, 'rad/s'],
         ['θ̈', state.alpha, 'rad/s²'],
-        ['Γ = −kθ', state.torque, 'N·m'],
+        ['Γ⃗η⃗/Δ = −kθ̅', state.torque, 'N·m'],
         ['Eₖ', state.Ek, 'J'],
         ['Eₚ', state.Ep, 'J'],
         ['E', state.E, 'J'],
@@ -131,43 +187,110 @@ export function createTorsionPendulum(xStage = -1.9) {
 
   function reset() {
     time = 0;
+    initialPhase = 0;
+  }
+
+  function setInitialAngle(angle) {
+    if (!Number.isFinite(angle)) return 0;
+    const initialAngle = Math.max(-1.2, Math.min(1.2, angle));
+    params.thetaMax = Math.abs(initialAngle);
+    initialPhase = initialAngle < 0 ? Math.PI : 0;
+    time = 0;
+    return initialAngle;
+  }
+
+  function setTime(nextTime) {
+    if (!Number.isFinite(nextTime)) return;
+    time = Math.max(0, nextTime);
   }
 
   function update(dt, flags) {
     if (flags.play) time += dt;
     const values = stats();
     const span = rodLength();
+    const supportHalfWidth = Math.max(1.12, span / 2 + 0.38);
+    beam.scale.x = supportHalfWidth / 1.3;
     rotor.rotation.y = values.theta;
-    rod.scale.x = span;
+    rod.scale.y = span;
     for (const [indexNumber, mass] of endMasses.entries()) {
       const direction = indexNumber === 0 ? -1 : 1;
       const radius = 0.06 + Math.cbrt(params.m) * 0.055;
       mass.scale.setScalar(radius);
       mass.position.set(direction * params.r * scale, 0, 0);
+      mass.visible = params.m > 0;
     }
     secondMass.position.copy(endMasses[0].position).multiplyScalar(-1);
     secondMass.scale.copy(endMasses[0].scale);
+    secondMass.visible = params.m > 0;
     index.position.set(span * 0.5, 0.045, 0);
+    rodLengthMeasure.set(new THREE.Vector3(-span / 2, 0, 0), new THREE.Vector3(span / 2, 0, 0));
+    leftRadiusMeasure.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(-params.r * scale, 0, 0));
+    rightRadiusMeasure.set(new THREE.Vector3(0, 0, 0), new THREE.Vector3(params.r * scale, 0, 0));
+    rodMassLabel.position.set(-0.3, 0.16, 0.12);
+    massLabels[0].position.set(-params.r * scale - 0.07, 0.08, 0.12);
+    massLabels[1].position.set(params.r * scale + 0.07, 0.08, 0.12);
+    wireConstantLabel.position.set(0.12, (ceilingY + rotorY) / 2, 0.06);
+    inertiaLabel.position.set(-0.3, rotorY - 0.36, 0.12);
+    thetaMaxLabel.position.set(
+      1.4 * Math.cos(params.thetaMax),
+      discY - 0.03,
+      -1.4 * Math.sin(params.thetaMax),
+    );
 
-    const forceScale = 0.12 * values.weight;
-    const centre = new THREE.Vector3(0, rotorY, 0.28);
-    weightArrow.set(centre.clone().add(new THREE.Vector3(0.14, 0, 0)), new THREE.Vector3(0, -1, 0), forceScale);
-    tensionArrow.set(centre.clone().add(new THREE.Vector3(-0.14, 0, 0)), new THREE.Vector3(0, 1, 0), forceScale);
-    gravityLabel.position.copy(centre).add(new THREE.Vector3(0.17, -forceScale - 0.12, 0));
-    tensionLabel.position.copy(centre).add(new THREE.Vector3(-0.18, forceScale + 0.12, 0));
+    const forceScale = 0.2 * values.weight;
+    const weightPoint = new THREE.Vector3(
+      params.r * scale + 0.32,
+      rotorY + 0.3,
+      0.3,
+    );
+    const tensionPoint = new THREE.Vector3(-0.55, rotorY + 0.3, 0.3);
+    weightArrow.set(weightPoint, new THREE.Vector3(0, -1, 0), forceScale);
+    tensionArrow.set(tensionPoint, new THREE.Vector3(0, 1, 0), forceScale);
+    gravityLabel.position.copy(weightPoint).add(new THREE.Vector3(0.14, -forceScale - 0.03, 0));
+    tensionLabel.position.copy(tensionPoint).add(new THREE.Vector3(-0.14, forceScale + 0.03, 0));
+    const restoringTorqueSign = Math.sign(values.torque);
+    const forceLength = 0.72 * Math.abs(values.theta) / 1.2;
+    const radialDistance = span / 2;
+    const rightPoint = new THREE.Vector3(radialDistance, rotorY, 0)
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), values.theta);
+    const leftPoint = new THREE.Vector3(-radialDistance, rotorY, 0)
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), values.theta);
+    const rightForceDirection = new THREE.Vector3(
+      Math.sin(values.theta),
+      0,
+      Math.cos(values.theta),
+    ).multiplyScalar(-restoringTorqueSign);
+    const leftForceDirection = rightForceDirection.clone().negate();
+    leftPoint.x -= 0.32;
+    rightPoint.x += 0.32;
+    leftPoint.z = 0.3;
+    rightPoint.z = 0.3;
+    restoringForceArrows[0].set(leftPoint, leftForceDirection, forceLength);
+    restoringForceArrows[1].set(rightPoint, rightForceDirection, forceLength);
+    restoringForceLabel.position.copy(rightPoint)
+      .addScaledVector(rightForceDirection, forceLength + 0.08)
+      .add(new THREE.Vector3(0, 0.16, 0.12));
+    alphaLabel.position.set(-0.6, rotorY + 0.58, 0.08);
 
     const sign = Math.sign(values.torque);
-    const gammaExtent = Math.min(2 * Math.PI / 3, 2 * Math.PI / 3 * Math.abs(values.torque) / (params.k * params.thetaMax));
+    const gammaExtent = params.thetaMax > 0
+      ? Math.min(2 * Math.PI / 3, 2 * Math.PI / 3 * Math.abs(values.torque) / (params.k * params.thetaMax))
+      : 0;
     gammaArc.set(new THREE.Vector3(0, rotorY + 0.45, 0), 0, sign * gammaExtent, 0.42, Math.abs(values.theta) >= 0.01);
     thetaArc.set(new THREE.Vector3(0, discY - 0.03, 0), 0, values.theta, 1.05);
-    thetaLabel.position.set(0.85 * Math.cos(values.theta / 2), discY - 0.03, -0.85 * Math.sin(values.theta / 2));
-    gammaLabel.position.set(0.45, rotorY + 0.72, 0.1);
+    thetaLabel.position.set(0.78 * Math.cos(values.theta / 2), discY - 0.03, -0.78 * Math.sin(values.theta / 2));
+    gammaLabel.position.set(0.38, rotorY + 0.6, 0.08);
 
     const detail = flags.detail;
     [axisLine, disc].forEach((item) => { item.visible = true; });
-    [deltaLabel, thetaArc, thetaLabel].forEach((item) => { item.visible = detail; });
+    [deltaLabel, thetaArc, thetaLabel, thetaMaxLabel, rodLengthMeasure, leftRadiusMeasure, rightRadiusMeasure,
+      rodMassLabel, wireConstantLabel, inertiaLabel].forEach((item) => { item.visible = detail; });
+    massLabels.forEach((label) => { label.visible = detail && params.m > 0; });
     gammaArc.visible = flags.showForces && Math.abs(values.theta) >= 0.01;
     gammaLabel.visible = detail && gammaArc.visible;
+    alphaLabel.visible = detail && flags.showForces && gammaArc.visible;
+    restoringForceArrows.forEach((arrow) => { arrow.visible &&= detail && flags.showForces; });
+    restoringForceLabel.visible = detail && flags.showForces && restoringForceArrows.some((arrow) => arrow.visible);
     [weightArrow, tensionArrow, gravityLabel, tensionLabel].forEach((item) => { item.visible &&= flags.showForces && (item.isSprite ? detail : true); });
   }
 
@@ -178,9 +301,11 @@ export function createTorsionPendulum(xStage = -1.9) {
     params,
     defaults,
     reset,
+    setInitialAngle,
+    setTime,
     update,
     stats,
     get time() { return time; },
-    theoryHTML: '<p>I<sub>Δ</sub> = ML²/12 + 2mr²</p><p>Γ = −kθ, &nbsp; ω₀ = √(k/I<sub>Δ</sub>)</p><p>T₀ = 2π√(I<sub>Δ</sub>/k)</p>',
+    theoryHTML: '',
   };
 }

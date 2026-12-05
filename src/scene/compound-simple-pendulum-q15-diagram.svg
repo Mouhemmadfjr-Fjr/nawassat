@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 350" role="img" aria-labelledby="title description">
+  <title id="title">مخطط النواس الثقلي البسيط</title>
+  <desc id="description">كرة نواس منحرفة بزاوية ثيتا عن الشاقول، مع طول الخيط وقوتي الشد والثقل.</desc>
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8Z" fill="#60a5fa"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8Z" fill="#4ade80"/>
+    </marker>
+  </defs>
+  <path d="M210 42V260" stroke="#9ca3af" stroke-width="2" stroke-dasharray="7 7"/>
+  <path d="M210 42 320 260" stroke="#60a5fa" stroke-width="4"/>
+  <path d="M210 112A70 70 0 0 1 241 104" fill="none" stroke="#fbbf24" stroke-width="3"/>
+  <circle cx="210" cy="42" r="7" fill="#fbbf24"/>
+  <circle cx="320" cy="260" r="27" fill="#1e3a8a" stroke="#93c5fd" stroke-width="3"/>
+  <text x="192" y="30" fill="#f9fafb" font-size="18" font-family="sans-serif">O</text>
+  <text x="235" y="128" fill="#fbbf24" font-size="21" font-family="sans-serif">θ</text>
+  <text x="250" y="159" fill="#f9fafb" font-size="20" font-family="sans-serif">L</text>
+  <text x="320" y="267" fill="#f9fafb" font-size="18" text-anchor="middle" font-family="sans-serif">m</text>
+  <path d="M320 260 276 173" stroke="#60a5fa" stroke-width="3" marker-end="url(#arrow-blue)"/>
+  <text x="269" y="187" fill="#60a5fa" font-size="18" font-family="sans-serif">T</text>
+  <path d="M320 260V327" stroke="#4ade80" stroke-width="3" marker-end="url(#arrow-green)"/>
+  <text x="334" y="310" fill="#4ade80" font-size="18" font-family="sans-serif">mg</text>
+</svg>

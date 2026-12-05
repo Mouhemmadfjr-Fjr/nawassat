@@ -7,9 +7,11 @@ import {
   createDashedLine,
   createDimensionLine,
   createForceArrow,
+  createGlossMaterial,
   createHelix,
   createLabel,
   createMaterial,
+  createMetalMaterial,
 } from './common.js';
 
 function createSegment(color, { opacity = 1, dashed = false } = {}) {
@@ -31,7 +33,7 @@ function createSegment(color, { opacity = 1, dashed = false } = {}) {
   return line;
 }
 
-export const springDefaults = Object.freeze({ m: 0.5, k: 20, Xmax: 0.08, phi: 0 });
+export const springDefaults = Object.freeze({ m: 2, k: 50, Xmax: 0.1, phi: 0 });
 
 export function createSpringPendulum(xStage = -5.7) {
   const params = { ...springDefaults };
@@ -41,14 +43,27 @@ export function createSpringPendulum(xStage = -5.7) {
   const top = 2.45;
   const naturalLength = 0.3;
   const scale = 3;
-  const bodyRadius = () => 0.12 + ((params.m - 0.1) / 0.9) * 0.08;
+  const fresnelScale = 20.25;
+  const motionScale = fresnelScale;
+  const bodyRadius = () => 0.12 + ((params.m - 0.1) / 1.9) * 0.08;
   let time = 0;
   let helixLength = 0;
 
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.15, 0.52), createMaterial('#475569'));
+  const frameMaterial = createGlossMaterial('#385348', { roughness: 0.42, metalness: 0.4, clearcoat: 0.45 });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.15, 0.52), frameMaterial);
   beam.position.set(0, top, 0);
-  group.add(beam);
-  const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.3), createMaterial('#64748b'));
+  const ceilingAnchor = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 2.33, 16),
+    createMetalMaterial('#6b7772', { roughness: 0.34 }),
+  );
+  ceilingAnchor.position.set(0, 3.615, 0);
+  const ceilingPlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.19, 0.19, 0.06, 24),
+    createMetalMaterial('#8d9691', { roughness: 0.3 }),
+  );
+  ceilingPlate.position.set(0, 4.75, 0);
+  group.add(beam, ceilingAnchor, ceilingPlate);
+  const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.3), createMetalMaterial('#8d9691', { roughness: 0.36 }));
   hanger.position.set(0, top - 0.13, 0);
   group.add(hanger);
 
@@ -59,17 +74,23 @@ export function createSpringPendulum(xStage = -5.7) {
     new THREE.Vector3(0.96, equilibriumY, 0.08),
   ]);
   group.add(equilibrium);
-  const originLabel = createLabel('O');
+  const originLabel = createLabel('O', { size: 0.42 });
   originLabel.position.set(0.76, equilibriumY + 0.13, 0.12);
   group.add(originLabel);
 
   const mass = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 28, 22),
-    createMaterial('#0ea5e9', { metalness: 0.56, roughness: 0.23 }),
+    new THREE.SphereGeometry(1, 32, 24),
+    createGlossMaterial('#0ea5e9', {
+      metalness: 0.45,
+      roughness: 0.16,
+      clearcoat: 1,
+      clearcoatRoughness: 0.1,
+    }),
   );
   group.add(mass);
   const springPosition = new THREE.Vector3();
-  let spring = createHelix(0.8);
+  const springMaterial = createMetalMaterial('#5c7f92', { roughness: 0.2 });
+  let spring = createHelix(0.8, { material: springMaterial });
   group.add(spring);
 
   const naturalEndY = top - scale * naturalLength;
@@ -106,23 +127,23 @@ export function createSpringPendulum(xStage = -5.7) {
     }
     ruler.clear();
     const extent = params.Xmax + 0.03;
-    const axisTop = new THREE.Vector3(rulerX, currentEquilibriumY - scale * extent, 0.1);
-    const axisBottom = new THREE.Vector3(rulerX, currentEquilibriumY + scale * extent, 0.1);
+    const axisTop = new THREE.Vector3(rulerX, currentEquilibriumY - motionScale * extent, 0.1);
+    const axisBottom = new THREE.Vector3(rulerX, currentEquilibriumY + motionScale * extent, 0.1);
     ruler.add(createAxisArrow(axisTop, axisBottom, '#334155'));
-    const xPrime = createLabel('x′', { size: 0.25 });
+    const xPrime = createLabel('x′', { size: 0.34 });
     xPrime.position.set(rulerX + 0.15, axisTop.y, 0.16);
-    const x = createLabel('x', { size: 0.25 });
+    const x = createLabel('x', { size: 0.34 });
     x.position.set(rulerX + 0.15, axisBottom.y, 0.16);
     ruler.add(xPrime, x);
     for (let centimetre = -Math.ceil(extent * 100); centimetre <= Math.floor(extent * 100); centimetre += 1) {
-      const y = currentEquilibriumY + centimetre / 100 * scale;
+      const y = currentEquilibriumY + centimetre / 100 * motionScale;
       const major = centimetre % 5 === 0;
       ruler.add(createDashedLine([
         new THREE.Vector3(rulerX, y, 0.11),
         new THREE.Vector3(rulerX + (major ? 0.16 : 0.08), y, 0.11),
       ], { color: '#475569', dash: 2, gap: 0 }));
       if (major) {
-        const label = createLabel(`${centimetre}`, { size: 0.24 });
+        const label = createLabel(`${centimetre}`, { size: 0.32 });
         label.position.set(rulerX - 0.21, y, 0.16);
         ruler.add(label);
       }
@@ -135,14 +156,14 @@ export function createSpringPendulum(xStage = -5.7) {
     }
     amplitudeMarks.clear();
     for (const sign of [-1, 1]) {
-      const y = currentEquilibriumY + sign * scale * params.Xmax;
+      const y = currentEquilibriumY + sign * motionScale * params.Xmax;
       amplitudeMarks.add(createDashedLine([
         new THREE.Vector3(rulerX - 0.07, y, 0.12),
         new THREE.Vector3(rulerX + 0.3, y, 0.12),
       ], { color: COLORS.restoring, dash: 0.07, gap: 0.04 }));
       const label = createLabel(
         sign < 0 ? '−Xₘₐₓ' : '+Xₘₐₓ',
-        { color: COLORS.restoring, size: 0.23 },
+        { color: COLORS.restoring, size: 0.34 },
       );
       label.position.set(rulerX + 0.38, y, 0.15);
       amplitudeMarks.add(label);
@@ -164,7 +185,7 @@ export function createSpringPendulum(xStage = -5.7) {
         object.material?.map?.dispose();
       });
     }
-    const radius = scale * params.Xmax;
+    const radius = fresnelScale * params.Xmax;
     const centreX = 2 + radius;
     const centre = new THREE.Vector3(centreX, currentEquilibriumY, 0.06);
     fresnelGroup = new THREE.Group();
@@ -240,29 +261,28 @@ export function createSpringPendulum(xStage = -5.7) {
     const rotationArc = createArcArrow({ radius: 0.9 * radius, color: COLORS.restoring });
     fresnelGroup.add(initialArc, phaseArc, rotationArc);
 
-    const centerLabel = createLabel('O', { size: 0.14 });
-    const movingLabel = createLabel('M', { color: '#b91c1c', size: 0.15 });
-    const initialLabel = createLabel('M₀', { color: '#b91c1c', size: 0.15 });
-    const projectionLabel = createLabel('P', { color: '#a16207', size: 0.14 });
-    const radiusLabel = createLabel('Xₘₐₓ', { color: '#b91c1c', size: 0.16 });
-    const initialPhaseLabel = createLabel('φ', { color: COLORS.restoring, size: 0.15 });
-    const phaseLabel = createLabel('ω₀t + φ', { color: COLORS.restoring, size: 0.15 });
-    const rotationLabel = createLabel('ω₀', { color: COLORS.restoring, size: 0.14 });
-    const xLabel = createLabel('x', { color: '#a16207', size: 0.14 });
-    const axisXLabel = createLabel('x', { size: 0.14 });
-    const xPrimeLabel = createLabel('x′', { size: 0.14 });
+    const centerLabel = createLabel('O', { size: 0.26 });
+    const movingLabel = createLabel('M', { color: '#991b1b', size: 0.28 });
+    const initialLabel = createLabel('M₀', { color: '#991b1b', size: 0.28 });
+    const radiusLabel = createLabel('Xₘₐₓ', { color: '#991b1b', size: 0.30 });
+    const initialPhaseLabel = createLabel('φ', { color: '#be185d', size: 0.28 });
+    const phaseLabel = createLabel('ω₀t + φ', { color: '#be185d', size: 0.28 });
+    const rotationLabel = createLabel('ω₀', { color: '#be185d', size: 0.26 });
+    const xLabel = createLabel('x', { color: '#92400e', size: 0.28 });
+    const axisXLabel = createLabel('x', { size: 0.26 });
+    const xPrimeLabel = createLabel('x′', { size: 0.26 });
     const xBar = createSegment('#eab308');
     const phiBar = createSegment(COLORS.restoring);
     const xNotationBar = createSegment('#a16207');
     const phaseBar = createSegment(COLORS.restoring);
-    [centerLabel, movingLabel, initialLabel, projectionLabel, radiusLabel, initialPhaseLabel,
+    [centerLabel, movingLabel, initialLabel, radiusLabel, initialPhaseLabel,
       phaseLabel, rotationLabel, xLabel, axisXLabel, xPrimeLabel, xBar, phiBar, xNotationBar, phaseBar]
       .forEach((item) => fresnelGroup.add(item));
 
     fresnelItems = {
       centreX, radius, M, M0, P, radial, ghostRadial, projection, displacement, massProjection,
       positiveProjection, negativeProjection, initialArc, phaseArc, rotationArc,
-      centerLabel, movingLabel, initialLabel, projectionLabel, radiusLabel, initialPhaseLabel,
+      centerLabel, movingLabel, initialLabel, radiusLabel, initialPhaseLabel,
       phaseLabel, rotationLabel, xLabel, axisXLabel, xPrimeLabel, xBar, phiBar, xNotationBar, phaseBar,
     };
     fresnelAmplitude = params.Xmax;
@@ -273,29 +293,32 @@ export function createSpringPendulum(xStage = -5.7) {
   function updateFresnel(values, currentEquilibriumY, massY, detail, showFresnel) {
     if (fresnelAmplitude !== params.Xmax) rebuildFresnel(currentEquilibriumY);
     const items = fresnelItems;
-    const radius = scale * params.Xmax;
+    const radius = fresnelScale * params.Xmax;
     const centre = new THREE.Vector3(items.centreX, currentEquilibriumY, 0.06);
     const fresnel = springFresnel({ Xmax: params.Xmax, omega0: values.omega0, phi: params.phi, t: time });
     const movingPoint = new THREE.Vector3(
-      items.centreX + scale * fresnel.uM,
-      currentEquilibriumY + scale * fresnel.wM,
+      items.centreX + fresnelScale * fresnel.uM,
+      currentEquilibriumY + fresnelScale * fresnel.wM,
       0.06,
     );
     const initialPhase = springFresnel({ Xmax: params.Xmax, omega0: values.omega0, phi: params.phi, t: 0 });
     const initialPoint = new THREE.Vector3(
-      items.centreX + scale * initialPhase.uM,
-      currentEquilibriumY + scale * initialPhase.wM,
+      items.centreX + fresnelScale * initialPhase.uM,
+      currentEquilibriumY + fresnelScale * initialPhase.wM,
       0.06,
     );
-    const projectionPoint = new THREE.Vector3(items.centreX, currentEquilibriumY - scale * fresnel.xProj, 0.06);
+    const projectionPoint = new THREE.Vector3(items.centreX, currentEquilibriumY - fresnelScale * fresnel.xProj, 0.06);
     const massPoint = new THREE.Vector3(0, massY, 0.06);
 
     items.M.position.copy(movingPoint);
     items.M0.position.copy(initialPoint);
     items.P.position.copy(projectionPoint);
+    const projectionOverlapsM = movingPoint.distanceTo(projectionPoint) < 0.005;
+    items.P.visible = !projectionOverlapsM;
     items.radial.set(centre, movingPoint.clone().sub(centre), radius);
     items.ghostRadial.setEndpoints(centre, initialPoint);
     items.projection.setEndpoints(movingPoint, projectionPoint);
+    items.projection.visible = !projectionOverlapsM;
     items.displacement.setEndpoints(centre, projectionPoint);
     items.massProjection.setEndpoints(projectionPoint, massPoint);
     items.positiveProjection.setEndpoints(
@@ -315,15 +338,17 @@ export function createSpringPendulum(xStage = -5.7) {
 
     items.centerLabel.position.copy(centre).add(new THREE.Vector3(-0.18, 0.08, 0.08));
     items.movingLabel.position.copy(movingPoint).add(new THREE.Vector3(0.13, 0.02, 0.05));
-    items.initialLabel.position.copy(initialPoint).add(new THREE.Vector3(-0.22, -0.13, 0.05));
-    items.projectionLabel.position.copy(projectionPoint).add(new THREE.Vector3(-0.22, 0.15, 0.05));
+    const initialLabelOffset = movingPoint.distanceTo(initialPoint) < radius * 0.05
+      ? new THREE.Vector3(-0.5, -0.35, 0.05)
+      : new THREE.Vector3(-0.22, -0.13, 0.05);
+    items.initialLabel.position.copy(initialPoint).add(initialLabelOffset);
     items.radiusLabel.position.copy(centre).add(new THREE.Vector3(-0.34, -0.17, 0.05));
     items.initialPhaseLabel.position.copy(centre).add(new THREE.Vector3(-0.61, 0.2, 0.08));
     items.phaseLabel.position.copy(centre).add(new THREE.Vector3(0.5, 0.2, 0.08));
     items.rotationLabel.position.copy(centre).add(new THREE.Vector3(0.45, -0.24, 0.08));
     items.xLabel.position.set(items.centreX + 0.15, (centre.y + projectionPoint.y) / 2, 0.14);
-    items.axisXLabel.position.set(items.centreX + 0.14, currentEquilibriumY - 1.42 * radius, 0.14);
-    items.xPrimeLabel.position.set(items.centreX + 0.14, currentEquilibriumY + 1.42 * radius, 0.14);
+    items.axisXLabel.position.set(items.centreX + 0.34, currentEquilibriumY - 1.42 * radius, 0.14);
+    items.xPrimeLabel.position.set(items.centreX + 0.34, currentEquilibriumY + 1.42 * radius, 0.14);
     items.xBar.setEndpoints(
       new THREE.Vector3(items.centreX + 0.08, centre.y, 0.13),
       new THREE.Vector3(items.centreX + 0.08, projectionPoint.y, 0.13),
@@ -360,10 +385,10 @@ export function createSpringPendulum(xStage = -5.7) {
     .map((color) => createSegment(color, { opacity: 0.6 }));
   group.add(weightArrow, springArrow, restoringArrow, springOnBodyArrow, applicationPoint, forceCarrier, ...forceConnectors);
   const forceLabels = [
-    createLabel('w', { color: COLORS.weight, size: 0.25, vec: true }),
-    createLabel('F', { color: COLORS.tension, size: 0.25, vec: true, sub: 's' }),
-    createLabel('F', { color: COLORS.restoring, size: 0.25, vec: true }),
-    createLabel('F′', { color: '#111827', size: 0.25, vec: true, sub: 's' }),
+    createLabel('w', { color: COLORS.weight, size: 0.36, vec: true }),
+    createLabel('F', { color: COLORS.tension, size: 0.36, vec: true, sub: 'spring' }),
+    createLabel('F', { color: COLORS.restoring, size: 0.36, vec: true, sub: 's' }),
+    createLabel('F′', { color: '#111827', size: 0.36, vec: true, sub: 'spring' }),
   ];
   forceLabels.forEach((label) => group.add(label));
   group.userData = {
@@ -379,7 +404,8 @@ export function createSpringPendulum(xStage = -5.7) {
   };
 
   function equilibriumPosition() {
-    return top - scale * (naturalLength + springX0(params.m, params.k)) - bodyRadius();
+    const amplitudeClearance = (motionScale - scale) * params.Xmax;
+    return top - scale * (naturalLength + springX0(params.m, params.k)) - bodyRadius() - amplitudeClearance;
   }
 
   function stats() {
@@ -393,8 +419,8 @@ export function createSpringPendulum(xStage = -5.7) {
       restoringForce: state.F,
       weight: params.m * G,
       equilibriumY: equilibriumPosition(),
-      centreY: equilibriumPosition() - scale * state.x,
-      springLength: scale * (naturalLength + state.x0 + state.x),
+      centreY: equilibriumPosition() - motionScale * state.x,
+      springLength: top - (equilibriumPosition() - motionScale * state.x + bodyRadius()),
       rows: [
         ['m', params.m, 'kg'],
         ['k', params.k, 'N/m'],
@@ -402,15 +428,15 @@ export function createSpringPendulum(xStage = -5.7) {
         ['ω₀', state.omega0, 'rad/s'],
         ['T₀', state.T0, 's'],
         ['f₀', state.f0, 'Hz'],
-        ['φ̄', state.phi, 'rad'],
-        ['ω₀t + φ̄', state.phase, 'rad'],
+        ['φ', state.phi, 'rad'],
+        ['ω₀t + φ', state.phase, 'rad'],
         ['x̄(0)', initial.x, 'm'],
         ['v̄(0)', initial.v, 'm/s'],
         ['x', state.x, 'm'],
         ['v', state.v, 'm/s'],
         ['a', state.a, 'm/s²'],
-        ['F = −kx', state.F, 'N'],
-        ['Fₛ', state.Fs, 'N'],
+        ['F', state.F, 'N'],
+        ['F_spring', state.Fs, 'N'],
         ['Eₖ', state.Ek, 'J'],
         ['Eₚ', state.Ep, 'J'],
         ['E', state.E, 'J'],
@@ -422,10 +448,25 @@ export function createSpringPendulum(xStage = -5.7) {
     time = 0;
   }
 
+  function setTime(nextTime) {
+    if (!Number.isFinite(nextTime)) return;
+    time = Math.max(0, nextTime);
+  }
+
+  // Used by direct dragging: start the motion from rest at a chosen displacement.
+  function setInitialDisplacement(displacement) {
+    if (!Number.isFinite(displacement)) return 0;
+    const clamped = THREE.MathUtils.clamp(displacement, -0.15, 0.15);
+    params.Xmax = Math.max(0.02, Math.abs(clamped));
+    params.phi = clamped < 0 ? Math.PI : 0;
+    time = 0;
+    return clamped;
+  }
+
   function update(dt, flags) {
     if (flags.play) time += dt;
     const values = stats();
-    const y = equilibriumPosition() - scale * values.x;
+    const y = equilibriumPosition() - motionScale * values.x;
     const radius = bodyRadius();
     mass.scale.setScalar(radius);
     mass.position.set(0, y, 0);
@@ -434,8 +475,7 @@ export function createSpringPendulum(xStage = -5.7) {
     if (Math.abs(nextHelixLength - helixLength) > 0.002) {
       group.remove(spring);
       spring.geometry.dispose();
-      spring.material.dispose();
-      spring = createHelix(nextHelixLength);
+      spring = createHelix(nextHelixLength, { material: springMaterial });
       group.add(spring);
       helixLength = nextHelixLength;
     }
@@ -518,14 +558,14 @@ export function createSpringPendulum(xStage = -5.7) {
     };
     const fresnel = springFresnel({ Xmax: params.Xmax, omega0: values.omega0, phi: params.phi, t: time });
     const initial = springFresnel({ Xmax: params.Xmax, omega0: values.omega0, phi: params.phi, t: 0 });
-    const centreX = 2 + scale * params.Xmax;
+    const centreX = 2 + fresnelScale * params.Xmax;
     return {
       O: localToWorld(new THREE.Vector3(centreX, values.equilibriumY, 0.06)),
-      M: localToWorld(new THREE.Vector3(centreX + scale * fresnel.uM, values.equilibriumY + scale * fresnel.wM, 0.06)),
-      M0: localToWorld(new THREE.Vector3(centreX + scale * initial.uM, values.equilibriumY + scale * initial.wM, 0.06)),
-      P: localToWorld(new THREE.Vector3(centreX, values.equilibriumY - scale * fresnel.xProj, 0.06)),
+      M: localToWorld(new THREE.Vector3(centreX + fresnelScale * fresnel.uM, values.equilibriumY + fresnelScale * fresnel.wM, 0.06)),
+      M0: localToWorld(new THREE.Vector3(centreX + fresnelScale * initial.uM, values.equilibriumY + fresnelScale * initial.wM, 0.06)),
+      P: localToWorld(new THREE.Vector3(centreX, values.equilibriumY - fresnelScale * fresnel.xProj, 0.06)),
       massCenter: localToWorld(new THREE.Vector3(0, values.centreY, 0)),
-      Rf: scale * params.Xmax,
+      Rf: fresnelScale * params.Xmax,
       PhiWrapped: fresnel.PhiWrapped,
     };
   }
@@ -535,6 +575,9 @@ export function createSpringPendulum(xStage = -5.7) {
     params,
     defaults,
     reset,
+    setTime,
+    setInitialDisplacement,
+    motionScale,
     update,
     stats,
     debug,

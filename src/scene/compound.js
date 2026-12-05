@@ -14,11 +14,23 @@ import {
   createDashedLine,
   createDimensionLine,
   createForceArrow,
+  createGlossMaterial,
   createLabel,
   createMaterial,
+  createMetalMaterial,
+  createWoodMaterial,
 } from './common.js';
 
-export const compoundDefaults = Object.freeze({ M: 0.5, l: 0.8, f: 0.1, mp: 0, thetaMax: 0.2 });
+export const compoundDefaults = Object.freeze({
+  M: 0.8,
+  l: 1,
+  f: 0.408,
+  mp: 0,
+  r1: 0.592,
+  mp2: 0,
+  r2: 0.142,
+  thetaMax: 0.2,
+});
 
 export function createCompoundPendulum(xStage = 5.7) {
   const params = { ...compoundDefaults };
@@ -29,20 +41,25 @@ export function createCompoundPendulum(xStage = 5.7) {
   const pivotPoint = new THREE.Vector3(0, 2.15, 0);
   let time = 0;
   let numericalState = { theta: params.thetaMax, omega: 0 };
+  let initialPhase = 0;
   const properties = () => compoundProps(params);
 
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.15, 0.32), createMaterial('#475569'));
-  beam.position.copy(pivotPoint);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.18, 1.0), createMaterial('#475569'));
-  base.position.y = -2.05;
-  const posts = [-0.73, 0.73].map((x) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.13, 4.12, 0.13), createMaterial('#64748b'));
-    post.position.set(x, 0.02, 0);
-    return post;
-  });
-  group.add(beam, base, ...posts);
+  const ceilingCable = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 2.6, 12),
+    createMetalMaterial('#6b7772', { roughness: 0.38 }),
+  );
+  ceilingCable.position.set(0, 3.45, 0);
+  const ceilingPlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20),
+    createMetalMaterial('#8d9691', { roughness: 0.3 }),
+  );
+  ceilingPlate.position.set(0, 4.75, 0);
+  group.add(ceilingCable, ceilingPlate);
 
-  const axis = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.46, 18), createMaterial('#334155'));
+  const axis = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.58, 24),
+    createMetalMaterial('#3f4a46', { roughness: 0.3 }),
+  );
   axis.rotation.x = Math.PI / 2;
   axis.position.copy(pivotPoint);
   group.add(axis);
@@ -51,14 +68,28 @@ export function createCompoundPendulum(xStage = 5.7) {
   rotor.position.copy(pivotPoint);
   group.add(rotor);
   const rod = new THREE.Mesh(
-    new THREE.BoxGeometry(0.09, scale * params.l, 0.05),
-    createMaterial('#8b5cf6', { metalness: 0.18, roughness: 0.33 }),
+    new THREE.CapsuleGeometry(0.062, 0.876, 8, 20),
+    createWoodMaterial({ roughness: 0.55 }),
   );
-  rod.position.y = -scale * params.l / 2;
+  rod.position.y = scale * params.l * (params.f - 0.5);
   rotor.add(rod);
-  const endpointMass = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), createMaterial('#f59e0b'));
+  const endpointMass = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 28, 20),
+    createGlossMaterial('#c2352b', { roughness: 0.24, metalness: 0.3, clearcoat: 0.9 }),
+  );
   rotor.add(endpointMass);
-  const centre = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 16), createMaterial('#ef4444'));
+  const secondMass = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 28, 20),
+    createGlossMaterial('#d84a3a', { roughness: 0.24, metalness: 0.3, clearcoat: 0.9 }),
+  );
+  rotor.add(secondMass);
+  const firstMassLabel = createLabel('m′', { color: '#991b1b', size: 0.32 });
+  const secondMassLabel = createLabel('m″', { color: '#991b1b', size: 0.32 });
+  rotor.add(firstMassLabel, secondMassLabel);
+  const centre = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 24, 18),
+    createMetalMaterial('#d84a3a', { roughness: 0.28, metalness: 0.5 }),
+  );
   rotor.add(centre);
   const centreLabel = createLabel('c', { color: '#b91c1c', size: 0.34 });
   group.add(centreLabel);
@@ -96,6 +127,9 @@ export function createCompoundPendulum(xStage = 5.7) {
     rotor,
     rod,
     endpointMass,
+    secondMass,
+    firstMassLabel,
+    secondMassLabel,
     centre,
     pivot: pivotPoint.clone(),
   };
@@ -104,8 +138,8 @@ export function createCompoundPendulum(xStage = 5.7) {
     if (params.thetaMax <= SMALL_ANGLE) {
       const { omega0 } = properties();
       return {
-        theta: params.thetaMax * Math.cos(omega0 * time),
-        omega: -omega0 * params.thetaMax * Math.sin(omega0 * time),
+        theta: params.thetaMax * Math.cos(omega0 * time + initialPhase),
+        omega: -omega0 * params.thetaMax * Math.sin(omega0 * time + initialPhase),
       };
     }
     return numericalState;
@@ -149,14 +183,38 @@ export function createCompoundPendulum(xStage = 5.7) {
         ['θ̇', state.omega, 'rad/s'],
         ['Γ<sub>w</sub>', torque, 'N·m'],
         ['|R|', Math.hypot(reaction.Rx, reaction.Ry), 'N'],
-        ...(params.thetaMax > SMALL_ANGLE ? [['T′', largeAmplitudePeriod(props.T0, params.thetaMax), 's']] : []),
+        ...(params.thetaMax > SMALL_ANGLE ? [['T′₀', largeAmplitudePeriod(props.T0, params.thetaMax), 's']] : []),
       ],
     };
   }
 
   function reset() {
     time = 0;
+    initialPhase = 0;
     numericalState = { theta: params.thetaMax, omega: 0 };
+  }
+
+  // Used by direct dragging: hold the rod at a chosen angle, then release from rest.
+  function setInitialAngle(angle) {
+    if (!Number.isFinite(angle)) return 0;
+    const initialAngle = Math.max(-1.05, Math.min(1.05, angle));
+    params.thetaMax = Math.abs(initialAngle);
+    initialPhase = initialAngle < 0 ? Math.PI : 0;
+    time = 0;
+    numericalState = { theta: initialAngle, omega: 0 };
+    return initialAngle;
+  }
+
+  function setTime(nextTime) {
+    if (!Number.isFinite(nextTime)) return;
+    time = Math.max(0, nextTime);
+    if (params.thetaMax <= SMALL_ANGLE) {
+      const { omega0 } = properties();
+      numericalState = {
+        theta: params.thetaMax * Math.cos(omega0 * time + initialPhase),
+        omega: -omega0 * params.thetaMax * Math.sin(omega0 * time + initialPhase),
+      };
+    }
   }
 
   function update(dt, flags) {
@@ -169,13 +227,22 @@ export function createCompoundPendulum(xStage = 5.7) {
     }
 
     const values = stats();
-    const rodLength = scale * params.l;
+    // The rotor must follow the computed angle so the compound pendulum visibly swings.
+    rotor.rotation.z = values.theta;
     const endRadius = params.mp > 0 ? 0.055 + Math.cbrt(params.mp) * 0.09 : 0;
     rod.scale.y = params.l / compoundDefaults.l;
-    rod.position.y = -rodLength / 2;
+    rod.position.y = scale * params.l * (params.f - 0.5);
     endpointMass.visible = params.mp > 0;
     endpointMass.scale.setScalar(endRadius);
-    endpointMass.position.set(0, -rodLength, 0);
+    endpointMass.position.set(0, -scale * params.r1, 0);
+    firstMassLabel.visible = params.mp > 0;
+    firstMassLabel.position.set(-0.28, -scale * params.r1, 0.12);
+    const secondRadius = params.mp2 > 0 ? 0.055 + Math.cbrt(params.mp2) * 0.09 : 0;
+    secondMass.visible = params.mp2 > 0;
+    secondMass.scale.setScalar(secondRadius);
+    secondMass.position.set(0, -scale * params.r2, 0);
+    secondMassLabel.visible = params.mp2 > 0;
+    secondMassLabel.position.set(-0.28, -scale * params.r2, 0.12);
 
     const centreOffset = compoundCentreOffset(values.d, values.theta, scale);
     const centrePosition = new THREE.Vector3(centreOffset.x, centreOffset.y, 0.11);
@@ -221,6 +288,8 @@ export function createCompoundPendulum(xStage = 5.7) {
     params,
     defaults,
     reset,
+    setInitialAngle,
+    setTime,
     update,
     stats,
     get time() { return time; },

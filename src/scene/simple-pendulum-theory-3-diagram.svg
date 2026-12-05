@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 390" role="img" aria-labelledby="title description">
+  <title id="title">مواضع كرة النواس البسيط</title>
+  <desc id="description">موضع التحرير عند ثيتا الأعظم، موضع عام عند ثيتا، والموضع الشاقولي، مع فرق الارتفاع والقوى.</desc>
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8z" fill="#0284c7"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8z" fill="#dc2626"/>
+    </marker>
+    <marker id="arrow-gray" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0 8 4 0 8z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="520" height="390" rx="14" fill="#f8fafc"/>
+  <circle cx="175" cy="48" r="7" fill="#0f172a"/>
+  <text x="190" y="52" font-family="Arial,sans-serif" font-size="17" fill="#0f172a">نقطة التعليق</text>
+  <path d="M175 48 175 320" stroke="#64748b" stroke-width="2" stroke-dasharray="7 6"/>
+  <path d="M175 48 372 263" stroke="#64748b" stroke-width="2"/>
+  <path d="M175 48 267 304" stroke="#0284c7" stroke-width="3"/>
+  <path d="M175 48 175 310" stroke="#94a3b8" stroke-width="1.5"/>
+  <path d="M175 105 A57 57 0 0 1 214 121" fill="none" stroke="#dc2626" stroke-width="2"/>
+  <path d="M175 107 A57 57 0 0 1 194 102" fill="none" stroke="#0284c7" stroke-width="2"/>
+  <text x="220" y="119" font-family="Arial,sans-serif" font-size="20" font-style="italic" fill="#dc2626">θmax</text>
+  <text x="198" y="99" font-family="Arial,sans-serif" font-size="20" font-style="italic" fill="#0284c7">θ</text>
+  <circle cx="372" cy="263" r="17" fill="#fca5a5" stroke="#991b1b" stroke-width="2"/>
+  <circle cx="267" cy="304" r="17" fill="#7dd3fc" stroke="#0369a1" stroke-width="2"/>
+  <circle cx="175" cy="320" r="17" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+  <text x="384" y="251" font-family="Arial,sans-serif" font-size="16" fill="#991b1b">موضع التحرير (1)</text>
+  <text x="286" y="299" font-family="Arial,sans-serif" font-size="16" fill="#075985">موضع (2)</text>
+  <text x="68" y="347" font-family="Arial,sans-serif" font-size="15" fill="#334155">موضع الشاقول</text>
+  <path d="M372 244 346 216" stroke="#0284c7" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+  <text x="325" y="207" font-family="Arial,sans-serif" font-size="18" font-style="italic" fill="#0369a1">T</text>
+  <path d="M392 263 392 309" stroke="#dc2626" stroke-width="2.5" marker-end="url(#arrow-red)"/>
+  <text x="399" y="294" font-family="Arial,sans-serif" font-size="18" font-style="italic" fill="#b91c1c">mg</text>
+  <path d="M235 263H438M175 320H438" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 5"/>
+  <path d="M430 268V314" stroke="#475569" stroke-width="2" marker-start="url(#arrow-gray)" marker-end="url(#arrow-gray)"/>
+  <text x="446" y="293" font-family="Arial,sans-serif" font-size="19" font-style="italic" fill="#334155">h</text>
+  <path d="M162 85V300" stroke="#475569" stroke-width="1.5" marker-start="url(#arrow-gray)" marker-end="url(#arrow-gray)"/>
+  <text x="145" y="197" font-family="Arial,sans-serif" font-size="18" font-style="italic" fill="#334155">L</text>
+  <text x="285" y="72" font-family="Arial,sans-serif" font-size="16" fill="#334155">المسار الدائري</text>
+</svg>

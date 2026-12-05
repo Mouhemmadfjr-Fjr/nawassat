@@ -19,8 +19,183 @@ export function createMaterial(color, options = {}) {
     color,
     roughness: 0.48,
     metalness: 0.2,
+    envMapIntensity: 1,
     ...options,
   });
+}
+
+/** Polished metal that relies on the scene environment map for reflections. */
+export function createMetalMaterial(color, options = {}) {
+  const { roughness = 0.26, metalness = 1, ...rest } = options;
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    roughness,
+    metalness,
+    envMapIntensity: 1.35,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.32,
+    ...rest,
+  });
+}
+
+/** Painted or lacquered surface: adds a thin clear coat over the base colour. */
+export function createGlossMaterial(color, options = {}) {
+  const {
+    roughness = 0.32,
+    metalness = 0.18,
+    clearcoat = 0.9,
+    clearcoatRoughness = 0.18,
+    ...rest
+  } = options;
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    roughness,
+    metalness,
+    clearcoat,
+    clearcoatRoughness,
+    envMapIntensity: 1.15,
+    ...rest,
+  });
+}
+
+function seededRandom(seed) {
+  let value = seed >>> 0;
+  return () => {
+    value = (value * 1664525 + 1013904223) >>> 0;
+    return value / 4294967296;
+  };
+}
+
+/**
+ * Procedural walnut/oak grain. Returns colour, bump and roughness maps that
+ * share one stroke set, so the relief lines up with the visible grain.
+ */
+export function createWoodTextures({ base = '#a9662f', seed = 11 } = {}) {
+  const size = 512;
+  const surface = (fill) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    context.fillStyle = fill;
+    context.fillRect(0, 0, size, size);
+    return { canvas, context };
+  };
+  const color = surface(base);
+  const bump = surface('#808080');
+  const rough = surface('#b4b4b4');
+  const random = seededRandom(seed);
+
+  const trace = (context, style, lineWidth, points) => {
+    context.strokeStyle = style;
+    context.lineWidth = lineWidth;
+    context.beginPath();
+    points.forEach(([x, y], index) => {
+      if (index === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    });
+    context.stroke();
+  };
+
+  for (let index = 0; index < 240; index += 1) {
+    const originX = random() * size;
+    const amplitude = 3 + random() * 16;
+    const frequency = 0.6 + random() * 2.6;
+    const phase = random() * Math.PI * 2;
+    const alpha = 0.05 + random() * 0.16;
+    const lineWidth = 0.7 + random() * 2.6;
+    const points = [];
+    for (let y = -16; y <= size + 16; y += 14) {
+      const wave = Math.sin((y / size) * Math.PI * 2 * frequency + phase);
+      points.push([originX + wave * amplitude, y]);
+    }
+    trace(color.context, `rgba(72, 40, 16, ${alpha.toFixed(3)})`, lineWidth, points);
+    trace(bump.context, `rgba(32, 32, 32, ${(alpha * 0.85).toFixed(3)})`, lineWidth, points);
+    trace(rough.context, `rgba(120, 120, 120, ${(alpha * 0.65).toFixed(3)})`, lineWidth, points);
+  }
+
+  for (let index = 0; index < 4; index += 1) {
+    const centreX = random() * size;
+    const centreY = random() * size;
+    const radius = 12 + random() * 24;
+    const knot = color.context.createRadialGradient(centreX, centreY, 0, centreX, centreY, radius);
+    knot.addColorStop(0, 'rgba(52, 26, 10, 0.55)');
+    knot.addColorStop(1, 'rgba(52, 26, 10, 0)');
+    color.context.fillStyle = knot;
+    color.context.beginPath();
+    color.context.arc(centreX, centreY, radius, 0, Math.PI * 2);
+    color.context.fill();
+    const relief = bump.context.createRadialGradient(centreX, centreY, 0, centreX, centreY, radius);
+    relief.addColorStop(0, 'rgba(28, 28, 28, 0.5)');
+    relief.addColorStop(1, 'rgba(28, 28, 28, 0)');
+    bump.context.fillStyle = relief;
+    bump.context.beginPath();
+    bump.context.arc(centreX, centreY, radius, 0, Math.PI * 2);
+    bump.context.fill();
+  }
+
+  const texture = (canvas, srgb) => {
+    const result = new THREE.CanvasTexture(canvas);
+    if (srgb) result.colorSpace = THREE.SRGBColorSpace;
+    result.wrapS = THREE.RepeatWrapping;
+    result.wrapT = THREE.RepeatWrapping;
+    result.repeat.set(2, 1);
+    result.anisotropy = 4;
+    return result;
+  };
+
+  return {
+    map: texture(color.canvas, true),
+    bumpMap: texture(bump.canvas, false),
+    roughnessMap: texture(rough.canvas, false),
+  };
+}
+
+export function createWoodMaterial({ color = '#ffffff', base = '#a9662f', roughness = 0.58, bumpScale = 0.025, ...rest } = {}) {
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    roughness,
+    metalness: 0.02,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.55,
+    envMapIntensity: 0.9,
+    bumpScale,
+    ...createWoodTextures({ base }),
+    ...rest,
+  });
+}
+
+/** Soft, cheap ambient-occlusion blob used as a contact shadow on the floor. */
+export function createContactShadow({ width = 2.4, depth = 2, opacity = 0.28 } = {}) {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  const gradient = context.createRadialGradient(
+    size / 2, size / 2, 0,
+    size / 2, size / 2, size / 2,
+  );
+  gradient.addColorStop(0, 'rgba(0, 0, 0, 0.95)');
+  gradient.addColorStop(0.42, 'rgba(0, 0, 0, 0.5)');
+  gradient.addColorStop(0.75, 'rgba(0, 0, 0, 0.18)');
+  gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, size, size);
+
+  const map = new THREE.CanvasTexture(canvas);
+  const material = new THREE.MeshBasicMaterial({
+    map,
+    transparent: true,
+    opacity,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 3;
+  mesh.userData.baseOpacity = opacity;
+  return mesh;
 }
 
 export function createForceArrow(color, radius = 0.035) {
@@ -269,7 +444,13 @@ export function createRodBetween(a, b, radius, material, radialSegments = 12) {
   return mesh;
 }
 
-export function createHelix(length, { turns = 14, radius = 0.16, wireRadius = 0.014 } = {}) {
+export function createHelix(length, {
+  turns = 14,
+  radius = 0.16,
+  wireRadius = 0.014,
+  radialSegments = 10,
+  material,
+} = {}) {
   const segments = turns * 24;
   const points = [];
   for (let index = 0; index <= segments; index += 1) {
@@ -279,7 +460,7 @@ export function createHelix(length, { turns = 14, radius = 0.16, wireRadius = 0.
   }
   const curve = new THREE.CatmullRomCurve3(points);
   return new THREE.Mesh(
-    new THREE.TubeGeometry(curve, segments, wireRadius, 8, false),
-    createMaterial('#0284c7', { metalness: 0.55 }),
+    new THREE.TubeGeometry(curve, segments, wireRadius, radialSegments, false),
+    material ?? createMetalMaterial('#5c7f92', { roughness: 0.22 }),
   );
 }

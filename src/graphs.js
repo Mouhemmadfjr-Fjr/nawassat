@@ -1,4 +1,5 @@
 import { springTable } from './physics.js';
+import Chart from 'chart.js/auto';
 
 const CHARTS = [
   { id: 'x', label: 'x̄(t)' },
@@ -69,6 +70,9 @@ export function createSpringGraphs(root, spring) {
       <canvas class="spring-chart-canvas" aria-label="الرسم البياني المختار للنواس المرن"></canvas>
       <output class="spring-chart-tooltip" aria-live="polite"></output>
     </div>
+    <div class="chartjs-wrap">
+      <canvas id="spring-chartjs-canvas" aria-label="منحنى نواس مرن بتقنية Chart.js"></canvas>
+    </div>
     <div class="spring-table-wrap">
       <table class="spring-table">
         <caption>جدول القيم عند t = kT₀/4</caption>
@@ -81,6 +85,34 @@ export function createSpringGraphs(root, spring) {
   const canvas = root.querySelector('canvas');
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Unable to create a canvas context for spring graphs.');
+  const chartCanvas = root.querySelector('#spring-chartjs-canvas');
+  const chart = new Chart(chartCanvas, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{
+        label: 'x̄(t)',
+        data: [],
+        borderColor: '#c5a880',
+        backgroundColor: 'rgba(197,168,128,.12)',
+        borderWidth: 2,
+        pointRadius: 0,
+        tension: 0.28,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 180 },
+      plugins: {
+        legend: { labels: { color: '#a7a7a7', font: { family: 'Cairo' } } },
+      },
+      scales: {
+        x: { ticks: { color: '#808080' }, grid: { color: 'rgba(255,255,255,.08)' } },
+        y: { ticks: { color: '#808080' }, grid: { color: 'rgba(255,255,255,.08)' } },
+      },
+    },
+  });
   const tooltip = root.querySelector('.spring-chart-tooltip');
   const tableBody = root.querySelector('tbody');
   const chartPanel = root.querySelector('[role="tabpanel"]');
@@ -381,6 +413,20 @@ export function createSpringGraphs(root, spring) {
     time = spring.time;
     drawTable();
     draw();
+    const { m, k, Xmax, phi } = spring.params;
+    const omega0 = Math.sqrt(k / m);
+    const timeWindow = 2 * currentState.T0;
+    const samples = 72;
+    const labels = [];
+    const data = [];
+    for (let index = 0; index <= samples; index += 1) {
+      const t = timeWindow * index / samples;
+      labels.push(t.toFixed(2));
+      data.push(Xmax * Math.cos(omega0 * t + phi));
+    }
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = data;
+    chart.update('none');
   }
 
   refresh();

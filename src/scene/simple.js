@@ -4,7 +4,6 @@ import {
   SMALL_ANGLE,
   largeAmplitudePeriod,
   simpleObservables,
-  simpleOmega0,
   stepPendulumRK4,
 } from '../physics.js';
 import {
@@ -12,12 +11,14 @@ import {
   createArcArrow,
   createDashedLine,
   createForceArrow,
+  createGlossMaterial,
   createLabel,
   createMaterial,
+  createMetalMaterial,
   createRodBetween,
 } from './common.js';
 
-export const simpleDefaults = Object.freeze({ L: 1, m: 0.1, g: G, thetaMax: 0.2 });
+export const simpleDefaults = Object.freeze({ L: 1, m: 0.8, g: G, thetaMax: 0.4 });
 
 export function createSimplePendulum(xStage = 1.9) {
   const params = { ...simpleDefaults };
@@ -29,15 +30,38 @@ export function createSimplePendulum(xStage = 1.9) {
   let time = 0;
   let numericalState = { theta: params.thetaMax, omega: 0 };
 
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.15, 0.3), createMaterial('#475569'));
+  const frameMaterial = createGlossMaterial('#385348', { roughness: 0.42, metalness: 0.4, clearcoat: 0.45 });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.15, 0.3), frameMaterial);
   beam.position.copy(pivotPoint);
-  const anchor = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), createMaterial('#334155'));
+  const anchor = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 24), createMetalMaterial('#71717a', { roughness: 0.28 }));
   anchor.position.copy(pivotPoint);
-  group.add(beam, anchor);
-  const bob = new THREE.Mesh(new THREE.SphereGeometry(0.12, 28, 22), createMaterial('#f59e0b', { metalness: 0.35 }));
+  anchor.rotation.x = Math.PI / 2;
+  const ceilingCable = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.015, 0.015, 2.63, 12),
+    createMetalMaterial('#94a3b8', { roughness: 0.35 }),
+  );
+  ceilingCable.position.set(0, 3.465, 0);
+  const ceilingPlate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.18, 0.18, 0.05, 24),
+    createMetalMaterial('#71717a', { roughness: 0.25 }),
+  );
+  ceilingPlate.position.set(0, 4.75, 0);
+  group.add(beam, anchor, ceilingCable, ceilingPlate);
+
+  // Realistic lab bob: a brass cylinder with a tapered bottom and a hook.
+  const bob = new THREE.Group();
+  const brassMaterial = createMetalMaterial('#d4af37', { roughness: 0.18, metalness: 1 });
+  const bobBody = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 32), brassMaterial);
+  const bobTip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.06, 32), brassMaterial);
+  bobTip.position.y = -0.12;
+  bobTip.rotation.x = Math.PI;
+  const bobHook = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 12, 24), brassMaterial);
+  bobHook.position.y = 0.11;
+  bob.add(bobBody, bobTip, bobHook);
   group.add(bob);
-  const stringMaterial = createMaterial('#334155', { roughness: 0.68, metalness: 0.04 });
-  const string = createRodBetween(pivotPoint, pivotPoint.clone().add(new THREE.Vector3(0, -1.5, 0)), 0.013, stringMaterial, 8);
+
+  const stringMaterial = createMaterial('#475569', { roughness: 0.75, metalness: 0.1 });
+  const string = createRodBetween(pivotPoint, pivotPoint.clone().add(new THREE.Vector3(0, -1.5, 0)), 0.005, stringMaterial, 8);
   group.add(string);
 
   const vertical = createDashedLine([
@@ -64,10 +88,10 @@ export function createSimplePendulum(xStage = 1.9) {
   const normalArrow = createForceArrow(COLORS.equilibrium, 0.018);
   group.add(weightArrow, tensionArrow, tangentArrow, normalArrow);
   const forceLabels = [
-    createLabel('w', { color: COLORS.weight }),
+    createLabel('W', { color: COLORS.weight }),
     createLabel('T', { color: COLORS.tension }),
-    createLabel('wₜ', { color: COLORS.restoring, size: 0.35 }),
-    createLabel('wₙ', { color: COLORS.equilibrium, size: 0.35 }),
+    createLabel('Wₜ', { color: COLORS.restoring, size: 0.35 }),
+    createLabel('Wₙ', { color: COLORS.equilibrium, size: 0.35 }),
   ];
   forceLabels.forEach((label) => group.add(label));
   group.userData = {
@@ -78,13 +102,6 @@ export function createSimplePendulum(xStage = 1.9) {
   };
 
   function getState() {
-    if (params.thetaMax <= SMALL_ANGLE) {
-      const omega0 = simpleOmega0(params.L, params.g);
-      return {
-        theta: params.thetaMax * Math.cos(omega0 * time),
-        omega: -omega0 * params.thetaMax * Math.sin(omega0 * time),
-      };
-    }
     return numericalState;
   }
 
@@ -113,11 +130,11 @@ export function createSimplePendulum(xStage = 1.9) {
         ['m', params.m, 'kg'],
         ['ω₀', omega0, 'rad/s'],
         ['T₀', period0, 's'],
-        ...(params.thetaMax > SMALL_ANGLE ? [['T′', largeAmplitudePeriod(period0, params.thetaMax), 's']] : []),
+        ...(params.thetaMax > SMALL_ANGLE ? [['T′₀', largeAmplitudePeriod(period0, params.thetaMax), 's']] : []),
         ['θ', state.theta, 'rad'],
-        ['θ̇', state.omega, 'rad/s'],
+        ['ω', state.omega, 'rad/s'],
         ['T', tension, 'N'],
-        ['wₜ', tangentWeight, 'N'],
+        ['Wₜ', tangentWeight, 'N'],
       ],
     };
   }
@@ -127,11 +144,23 @@ export function createSimplePendulum(xStage = 1.9) {
     numericalState = { theta: params.thetaMax, omega: 0 };
   }
 
+  // Used by direct dragging: hold the bob at a chosen angle, then release from rest.
+  function setInitialAngle(angle) {
+    if (!Number.isFinite(angle)) return 0;
+    const initialAngle = Math.max(-1.05, Math.min(1.05, angle));
+    params.thetaMax = Math.abs(initialAngle);
+    time = 0;
+    numericalState = { theta: initialAngle, omega: 0 };
+    return initialAngle;
+  }
+
   function update(dt, flags) {
     if (flags.play) {
       time += dt;
-      if (params.thetaMax > SMALL_ANGLE) {
-        numericalState = stepPendulumRK4(numericalState, params.g / params.L, dt);
+      const stepCount = Math.max(1, Math.ceil(dt * 120));
+      const stepSize = dt / stepCount;
+      for (let step = 0; step < stepCount; step += 1) {
+        numericalState = stepPendulumRK4(numericalState, params.g / params.L, stepSize);
       }
     }
 
@@ -191,9 +220,10 @@ export function createSimplePendulum(xStage = 1.9) {
     params,
     defaults,
     reset,
+    setInitialAngle,
     update,
     stats,
     get time() { return time; },
-    theoryHTML: '<p>θ̈ = −(g/L) sinθ</p><p>θ<sub>max</sub> ≤ 0.24 rad: &nbsp; ω₀ = √(g/L)</p><p>θ<sub>max</sub> &gt; 0.24 rad: &nbsp; T′ ≈ T₀(1 + θ<sub>max</sub>²/16)</p>',
+    theoryHTML: '<p>θ̈ = −(g/L) sinθ</p><p>θ<sub>max</sub> ≤ 0.24 rad: &nbsp; ω₀ = √(g/L)</p><p>θ<sub>max</sub> &gt; 0.24 rad: &nbsp; T′₀ ≈ T₀(1 + θ<sub>max</sub>²/16)</p>',
   };
 }

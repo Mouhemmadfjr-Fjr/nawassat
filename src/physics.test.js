@@ -171,6 +171,14 @@ test('torsion state conserves energy and restores opposite the angle', () => {
   const phases = [0, 0.25, 0.5, 0.75].map((fraction) => (
     torsionState({ M: 0.2, L: 0.4, m: 0.05, r: 0.15, k: 0.06, thetaMax, t: fraction * period })
   ));
+  assertClose(phases[0].theta, thetaMax);
+  assertClose(phases[0].omega, 0);
+  assertClose(phases[1].theta, 0);
+  assertClose(phases[1].omega, -phases[1].omega0 * thetaMax);
+  assertClose(phases[2].theta, -thetaMax);
+  assertClose(phases[2].omega, 0);
+  assertClose(phases[3].theta, 0);
+  assertClose(phases[3].omega, phases[3].omega0 * thetaMax);
   for (const phase of phases) {
     assert.ok(phase.theta === 0 || Math.sign(phase.torque) === -Math.sign(phase.theta));
     assertClose(phase.E, 0.5 * 0.06 * thetaMax ** 2, 1e-12);
@@ -178,6 +186,27 @@ test('torsion state conserves energy and restores opposite the angle', () => {
   assertClose(phases[0].T0, torsionState({
     M: 0.2, L: 0.4, m: 0.05, r: 0.15, k: 0.06, thetaMax: 1.2, t: 0,
   }).T0, 1e-12);
+});
+
+test('torsion initial phase supports release from either angular extreme', () => {
+  const params = {
+    M: 0.2, L: 0.4, m: 0.05, r: 0.15, k: 0.06, thetaMax: 0.6, t: 0,
+  };
+  const positiveExtreme = torsionState({ ...params, phi: 0 });
+  const negativeExtreme = torsionState({ ...params, phi: Math.PI });
+  assertClose(positiveExtreme.theta, params.thetaMax, 1e-12);
+  assertClose(negativeExtreme.theta, -params.thetaMax, 1e-12);
+  assertClose(positiveExtreme.omega, 0, 1e-12);
+  assertClose(negativeExtreme.omega, 0, 1e-12);
+
+  const quarterPeriod = torsionState({
+    ...params,
+    phi: Math.PI,
+    t: positiveExtreme.T0 / 4,
+  });
+  assertClose(quarterPeriod.theta, 0, 1e-12);
+  assertClose(quarterPeriod.omega, positiveExtreme.omega0 * params.thetaMax, 1e-12);
+  assertClose(quarterPeriod.E, positiveExtreme.E, 1e-12);
 });
 
 test('small-angle simple-pendulum periods use the configured gravity', () => {
@@ -234,6 +263,22 @@ test('compound pendulum properties match both required configurations', () => {
   assertClose(withPointMass.T0, 1.53546);
   assertClose(withPointMass.Leq, 0.59719);
   assertClose(simpleT0(withPointMass.Leq), withPointMass.T0);
+});
+
+test('compound pendulum includes both point-mass positions in its centre and inertia', () => {
+  const props = compoundProps({
+    M: 0.5,
+    l: 0.8,
+    f: 0.1,
+    mp: 0.2,
+    r1: 0.7,
+    mp2: 0.1,
+    r2: 0.2,
+  });
+
+  assertClose(props.m, 0.8);
+  assertClose(props.d, 0.4);
+  assertClose(props.I, 0.179867);
 });
 
 test('compound centre offset follows the rod angle and calculated distance', () => {
