@@ -1611,7 +1611,7 @@ const sourceLawContent = {
 const springTheoryHTML = `
   <div class="spring-theory">
     <details>
-      <summary>1) الرموز ووحداتها (دفتر البيان، ص 6–7)</summary>
+      <summary>1) الرموز ووحداتها</summary>
       <div class="law-table-wrap">
         <table class="spring-theory-symbols">
           <thead><tr><th>الرمز</th><th>المعنى</th><th>الواحدة</th></tr></thead>
@@ -1637,7 +1637,7 @@ const springTheoryHTML = `
       </div>
     </details>
     <details>
-      <summary>2) الحركة التوافقية وتمثيل فرينل (ص 7)</summary>
+      <summary>2) الحركة التوافقية وتمثيل فرينل</summary>
       <ul>
         <li>السعة هي طول نصف قطر دائرة فرينل، ومطال الحركة هو مسقط النقطة الدوّارة على محور الحركة.</li>
         <li>يوافق النبض الخاص السرعة الزاوية الثابتة لدوران نقطة فرينل.</li>
@@ -1646,7 +1646,7 @@ const springTheoryHTML = `
       </ul>
     </details>
     <details>
-      <summary>3) قوة الإرجاع ومعادلة الحركة (ص 6–7)</summary>
+      <summary>3) قوة الإرجاع ومعادلة الحركة</summary>
       <div class="spring-theory-equations">
         <p>باتخاذ O مبدأً للمطال، تكون قوة الإرجاع متناسبة مع المطال ومعاكسة له بالإشارة:</p>
         <p>${equationMarkup('\\vec F=-k\\vec x,\\qquad m\\ddot{x}=-kx', true)}</p>
@@ -2356,11 +2356,15 @@ export function createUI(pendulums, actions) {
         title: 'المسائل',
         questions: [
           ...springProblemSections.flatMap(({ questions }) => questions),
-          ...springNotebookProblemSections.flatMap(({ questions }) => questions),
+          ...springNotebookProblemSections.flatMap(({ questions }) => questions.map((question) => ({
+            ...question,
+            sourceTitle: question.sourceTitle === 'نوطة البيان' ? undefined : question.sourceTitle,
+          }))),
         ],
       }],
       target: springQaProblemsSections,
       orderId: 'qa-problems',
+      hideSources: true,
     },
     { title: 'الأسئلة النظرية', sections: simpleTheorySections, target: simpleQaTheorySections, orderId: 'simple-qa-theory', hideSources: true },
     { title: 'المسائل', sections: simpleProblemSections, target: simpleQaProblemsSections, orderId: 'simple-qa-problems' },
