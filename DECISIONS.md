@@ -24,7 +24,7 @@ This implementation adds the reusable block registry, voxel room generator, four
 ## Web installation and current distribution
 
 - The current release path is the hosted website, installable on Android as a Progressive Web App. A native Android package and app-store listing are not required.
-- The installation notice appears when the site opens, summarizes quick home-screen access, the 3D pendulum simulations and comparison, and access to previously cached content. Its install button requests the browser's native installation flow when available; otherwise it explains the browser-menu option.
+- The installation notice appears when the site opens, summarizes quick home-screen access, the 3D pendulum simulations and comparison, and access to previously cached content. Its install button requests the browser's native installation flow when available; otherwise it explains the browser-menu option. After installation, the notice records the installed state and offers an Open action.
 - The PWA uses a web manifest, platform icons, and a service worker. It requires HTTPS when hosted publicly; previously visited files are cached for later offline access.
 - GitHub Pages builds use a repository-aware Vite base path. Capacitor remains an optional route for producing a standalone APK if that becomes necessary.
 - Automatic Vite HMR remains disabled during development so page updates stay under manual control.

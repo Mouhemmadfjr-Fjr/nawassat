@@ -1,8 +1,27 @@
 const NOTICE_DURATION_MS = 60_000;
+const INSTALLED_STORAGE_KEY = 'nwassat-pwa-installed';
+
+function wasInstalled() {
+  try {
+    return window.localStorage.getItem(INSTALLED_STORAGE_KEY) === 'true';
+  } catch (error) {
+    console.error('تعذر قراءة حالة تثبيت التطبيق.', error);
+    return false;
+  }
+}
+
+function rememberInstalled() {
+  try {
+    window.localStorage.setItem(INSTALLED_STORAGE_KEY, 'true');
+  } catch (error) {
+    console.error('تعذر حفظ حالة تثبيت التطبيق.', error);
+  }
+}
 
 export function showPwaInstallNotice() {
   const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   if (isStandalone) return;
+  let installed = wasInstalled();
 
   const notice = document.createElement('aside');
   notice.className = 'pwa-install-notice';
@@ -19,6 +38,7 @@ export function showPwaInstallNotice() {
         <li>محاكاة ثلاثية الأبعاد ومقارنة النواسات</li>
         <li>عودة إلى المحتوى الذي فتحته عند انقطاع الاتصال</li>
       </ul>
+      <p class="pwa-install-status" hidden><span aria-hidden="true">✓</span> التطبيق مثبّت</p>
       <p class="pwa-install-help" hidden>إذا لم تظهر نافذة التثبيت، افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</p>
       <button class="pwa-install-action" type="button">طريقة التثبيت</button>
     </div>
@@ -27,27 +47,47 @@ export function showPwaInstallNotice() {
 
   const installButton = notice.querySelector('.pwa-install-action');
   const help = notice.querySelector('.pwa-install-help');
+  const status = notice.querySelector('.pwa-install-status');
+  const appStartUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
   let deferredPrompt = null;
   let timer;
+
+  const showInstalledState = () => {
+    installed = true;
+    rememberInstalled();
+    status.hidden = false;
+    help.hidden = true;
+    installButton.disabled = false;
+    installButton.textContent = 'فتح';
+  };
 
   const dismiss = () => {
     clearTimeout(timer);
     notice.remove();
     window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.removeEventListener('appinstalled', dismiss);
   };
 
   const handleBeforeInstallPrompt = (event) => {
+    if (installed) return;
     event.preventDefault();
     deferredPrompt = event;
     installButton.textContent = 'تثبيت التطبيق';
     help.hidden = true;
   };
 
-  window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-  window.addEventListener('appinstalled', dismiss);
+  window.addEventListener('appinstalled', showInstalledState, { once: true });
+  if (installed) {
+    showInstalledState();
+  } else {
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+  }
 
   installButton.addEventListener('click', async () => {
+    if (installed) {
+      window.location.assign(appStartUrl);
+      return;
+    }
+
     if (!deferredPrompt) {
       help.hidden = !help.hidden;
       return;
@@ -60,7 +100,7 @@ export function showPwaInstallNotice() {
       await installPrompt.prompt();
       const { outcome } = await installPrompt.userChoice;
       if (outcome === 'accepted') {
-        dismiss();
+        showInstalledState();
       } else {
         installButton.disabled = false;
         installButton.textContent = 'طريقة التثبيت';

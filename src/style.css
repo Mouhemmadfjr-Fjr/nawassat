@@ -8251,6 +8251,20 @@ input:focus-visible {
   border-radius: 10px;
   background: #35453e;
 }
+.pwa-install-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+  padding: 8px 10px;
+  border: 1px solid #67816e;
+  border-radius: 10px;
+  background: #35453e;
+  color: #e8f2df;
+  font-size: .78rem;
+  font-weight: 800;
+}
+.pwa-install-status[hidden] { display: none; }
 .pwa-install-help[hidden] { display: none; }
 .pwa-install-features {
   display: grid;
