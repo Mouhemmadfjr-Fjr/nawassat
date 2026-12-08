@@ -799,12 +799,8 @@ function updateSpringTrail() {
   springTrail.geometry.attributes.color.needsUpdate = true;
 }
 
-let lastAnimationFrameTime = -1000 / 30;
-
-function animate(frameTime = 0) {
+function animate() {
   requestAnimationFrame(animate);
-  if (isCoarsePointer && frameTime - lastAnimationFrameTime < 1000 / 30) return;
-  lastAnimationFrameTime = frameTime;
   const dt = clock.getDelta() * (ui.state.playbackSpeed ?? 1);
   moveFirstPerson(dt);
   const flags = {
