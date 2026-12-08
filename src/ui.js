@@ -3783,6 +3783,7 @@ export function createUI(pendulums, actions) {
           : ''}</section>`;
       }).join('');
       setupTheoryDisclosures(infoBox);
+      renderEquations(infoBox);
       renderedTheoryKey = theoryKey;
     }
   }
@@ -3873,7 +3874,6 @@ export function createUI(pendulums, actions) {
       .filter((element) => element?.innerHTML.trim());
     if (mode === 'all') visibleLaws.push(comparisonPanel);
     lawDock.replaceChildren(...visibleLaws);
-    renderEquations(app);
     gsap.fromTo(lawDock,
       { opacity: 0, y: 10 },
       { opacity: 1, y: 0, duration: 0.42, ease: 'power2.out' },

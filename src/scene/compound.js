@@ -227,6 +227,7 @@ export function createCompoundPendulum(xStage = 5.7) {
     }
 
     const values = stats();
+    if (flags.render === false) return;
     // The rotor must follow the computed angle so the compound pendulum visibly swings.
     rotor.rotation.z = values.theta;
     const endRadius = params.mp > 0 ? 0.055 + Math.cbrt(params.mp) * 0.09 : 0;

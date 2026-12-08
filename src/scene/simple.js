@@ -165,6 +165,7 @@ export function createSimplePendulum(xStage = 1.9) {
     }
 
     const values = stats();
+    if (flags.render === false) return;
     const length = params.L * scale;
     const bobPosition = pivotPoint.clone().add(new THREE.Vector3(
       length * Math.sin(values.theta),

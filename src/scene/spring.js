@@ -466,6 +466,7 @@ export function createSpringPendulum(xStage = -5.7) {
   function update(dt, flags) {
     if (flags.play) time += dt;
     const values = stats();
+    if (flags.render === false) return;
     const y = equilibriumPosition() - motionScale * values.x;
     const radius = bodyRadius();
     mass.scale.setScalar(radius);

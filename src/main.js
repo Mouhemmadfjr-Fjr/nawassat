@@ -714,6 +714,8 @@ function updateBobShadows() {
   Object.entries(specs).forEach(([key, { object, room }]) => {
     const shadow = bobShadows[key];
     if (!shadow) return;
+    shadow.visible = activeMode === 'all' || activeMode === key;
+    if (!shadow.visible) return;
     const roomData = rooms?.[room];
     const floorY = roomData?.userData.floorY ?? -2.18;
     const world = object.getWorldPosition(new THREE.Vector3());
@@ -722,7 +724,6 @@ function updateBobShadows() {
     const scale = THREE.MathUtils.clamp(0.45 + height * 0.15, 0.45, 1.4);
     shadow.scale.setScalar(scale);
     shadow.material.opacity = THREE.MathUtils.clamp(0.32 - height * 0.04, 0.12, 0.32);
-    shadow.visible = activeMode === 'all' || activeMode === key;
   });
 }
 function constrainCameraToRoom(delta) {
@@ -801,7 +802,8 @@ function updateSpringTrail() {
 
 function animate() {
   requestAnimationFrame(animate);
-  const dt = clock.getDelta() * (ui.state.playbackSpeed ?? 1);
+  const frameDelta = clock.getDelta();
+  const dt = frameDelta * (ui.state.playbackSpeed ?? 1);
   moveFirstPerson(dt);
   const flags = {
     play: ui.state.play,
@@ -810,7 +812,10 @@ function animate() {
     detail: activeMode !== 'all',
     showFresnel: ui.state.showFresnel,
   };
-  Object.values(pendulums).forEach((pendulum) => pendulum.update(dt, flags));
+  Object.entries(pendulums).forEach(([mode, pendulum]) => {
+    flags.render = activeMode === 'all' || activeMode === mode;
+    pendulum.update(dt, flags);
+  });
   updateBobShadows();
   updateSpringTrail();
   realismEnabled = Boolean(ui.state.realismEnabled);
@@ -819,9 +824,9 @@ function animate() {
   if (ssaoPass) ssaoPass.enabled = realismEnabled;
   if (bloomPass) bloomPass.enabled = realismEnabled;
   if (vignettePass) vignettePass.enabled = realismEnabled;
-  refreshElapsed += dt;
-  readoutElapsed += dt;
-  if (refreshElapsed >= 1 / 30) {
+  refreshElapsed += frameDelta;
+  readoutElapsed += frameDelta;
+  if (refreshElapsed >= 1 / 15) {
     refreshElapsed = 0;
     ui.refresh();
   }
