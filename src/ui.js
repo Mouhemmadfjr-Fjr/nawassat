@@ -3159,7 +3159,7 @@ export function createUI(pendulums, actions) {
     showEnergy: true,
     showFresnel: true,
     audioEnabled: false,
-    realismEnabled: true,
+    realismEnabled: !window.matchMedia('(pointer: coarse)').matches,
     showLabels: true,
     walkMode: false,
   };
@@ -3988,7 +3988,7 @@ export function createUI(pendulums, actions) {
     sceneRealismToggle.setAttribute('aria-label', state.realismEnabled ? 'إيقاف الوضع الواقعي' : 'تفعيل الوضع الواقعي');
   };
   sceneRealismToggle.addEventListener('click', () => setRealismPressed(!state.realismEnabled));
-  setRealismPressed(true);
+  setRealismPressed(state.realismEnabled);
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || document.fullscreenElement) return;
     if (!shell.classList.contains('scene-focus')) return;

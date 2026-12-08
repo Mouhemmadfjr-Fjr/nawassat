@@ -21,6 +21,8 @@ import { gsap } from 'gsap';
 import { showPwaInstallNotice } from './pwa-install.js';
 import './style.css';
 
+const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
@@ -308,7 +310,7 @@ scene = new THREE.Scene();
 scene.background = new THREE.Color('#d8ddd3');
 scene.fog = new THREE.Fog('#d8ddd3', 70, 150);
 renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.setSize(sceneWrap.clientWidth, sceneWrap.clientHeight);
 camera = new THREE.PerspectiveCamera(
@@ -350,7 +352,8 @@ scene.add(new THREE.HemisphereLight('#ffffff', '#a89a84', 0.55));
 const keyLight = new THREE.DirectionalLight('#fffcf5', 0.75);
 keyLight.position.set(7, 12, 10);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
+const shadowMapSize = isCoarsePointer ? 1024 : 2048;
+keyLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
 keyLight.shadow.camera.left = -20;
 keyLight.shadow.camera.right = 20;
 keyLight.shadow.camera.top = 15;
@@ -796,8 +799,12 @@ function updateSpringTrail() {
   springTrail.geometry.attributes.color.needsUpdate = true;
 }
 
-function animate() {
+let lastAnimationFrameTime = -1000 / 30;
+
+function animate(frameTime = 0) {
   requestAnimationFrame(animate);
+  if (isCoarsePointer && frameTime - lastAnimationFrameTime < 1000 / 30) return;
+  lastAnimationFrameTime = frameTime;
   const dt = clock.getDelta() * (ui.state.playbackSpeed ?? 1);
   moveFirstPerson(dt);
   const flags = {
