@@ -424,8 +424,17 @@ export function createDashedLine(points, { color = COLORS.equilibrium, dash = 0.
   line.computeLineDistances();
   line.renderOrder = 8;
   line.setPoints = (nextPoints) => {
-    geometry.deleteAttribute('position');
-    geometry.setFromPoints(nextPoints);
+    const position = geometry.getAttribute('position');
+    if (position?.count === nextPoints.length) {
+      for (let index = 0; index < nextPoints.length; index += 1) {
+        const point = nextPoints[index];
+        position.setXYZ(index, point.x, point.y, point.z);
+      }
+      position.needsUpdate = true;
+      geometry.computeBoundingSphere();
+    } else {
+      geometry.setFromPoints(nextPoints);
+    }
     line.computeLineDistances();
   };
   return line;

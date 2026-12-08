@@ -15,13 +15,35 @@ import { createContactShadow } from './scene/common.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createUI } from './ui.js';
 import { gameLevels } from './game/levels.js';
-import { createVoxelRoom, disposeVoxelRoom } from './game/voxel-room.js';
+import { createVoxelRoomAsync } from './game/voxel-room.js';
 import { mountMobileControls } from './game/game-ui.js';
 import { gsap } from 'gsap';
 import { showPwaInstallNotice } from './pwa-install.js';
 import './style.css';
 
-const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+const qualityOptions = {
+  high: { pixelRatio: 1.5, shadowMapSize: 1024 },
+  medium: { pixelRatio: 1.25, shadowMapSize: 512 },
+  low: { pixelRatio: 1, shadowMapSize: 512 },
+};
+const hasLowResources = (navigator.hardwareConcurrency || 8) <= 4
+  || (navigator.deviceMemory || 8) <= 4
+  || Boolean(navigator.connection?.saveData)
+  || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  || document.documentElement.classList.contains('lite');
+const shouldStartLow = Boolean(navigator.connection?.saveData)
+  || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let qualityPreference = 'auto';
+try {
+  const savedQuality = window.localStorage.getItem('scene-quality');
+  if (['auto', 'high', 'medium', 'low'].includes(savedQuality)) qualityPreference = savedQuality;
+} catch (error) {
+  console.error('تعذر قراءة تفضيل جودة المشهد المحفوظ.', error);
+}
+let qualityLevel = qualityPreference === 'auto'
+  ? (shouldStartLow ? 'low' : hasLowResources ? 'medium' : 'high')
+  : qualityPreference;
+let lightPerformanceMode = qualityLevel === 'low';
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -58,6 +80,8 @@ let camera;
 let orbitControls;
 let showFresnel = true;
 let rooms = null;
+const roomLevels = {};
+const roomLoads = new Map();
 let walkMode = false;
 let walkYaw = 0;
 let walkPitch = 0;
@@ -73,9 +97,20 @@ let dustPoints = null;
 let springTrail = null;
 let autoFrameRequest = 0;
 let autoFrameTimeout = 0;
-const cameraWallRaycaster = new THREE.Raycaster();
-const springTrailPoints = [];
 const SPRING_TRAIL_MAX = 70;
+const springTrailPoints = Array.from({ length: SPRING_TRAIL_MAX }, () => new THREE.Vector3());
+let springTrailPointCount = 0;
+const cameraConstraintPosition = new THREE.Vector3();
+const cameraConstraintTarget = new THREE.Vector3();
+const cameraConstraintOffset = new THREE.Vector3();
+const cameraConstraintCorrection = new THREE.Vector3();
+const cameraConstraintSafePosition = new THREE.Vector3();
+const walkForward = new THREE.Vector3();
+const walkRight = new THREE.Vector3();
+const walkMovement = new THREE.Vector3();
+const walkNextCamera = new THREE.Vector3();
+const walkNextTarget = new THREE.Vector3();
+const worldUp = new THREE.Vector3(0, 1, 0);
 
 function cameraFov() {
   return window.matchMedia('(max-width: 820px)').matches ? 65 : 60;
@@ -188,34 +223,66 @@ function setCameraPreset(mode, preset) {
 
 function applyRoomOpening(mode) {
   if (!rooms || !scene) return;
-  const levelsToShow = mode === 'all'
-    ? gameLevels
-    : gameLevels.filter((level) => level.pendulumId === mode);
-  const requiredModes = new Set(levelsToShow.map((level) => level.pendulumId));
+  gameLevels.forEach((level) => {
+    const key = level.pendulumId;
+    const shouldShow = mode === 'all' || mode === key;
+    let room = rooms[key];
+    if (!room && shouldShow) ensureRoom(level);
+    if (room) room.visible = shouldShow;
+  });
+}
 
-  Object.entries(rooms).forEach(([key, room]) => {
-    if (requiredModes.has(key)) return;
-    scene.remove(room);
-    disposeVoxelRoom(room);
-    delete rooms[key];
-  });
-  levelsToShow.forEach((level) => {
-    const roomLevel = levelForCamera(level, mode);
-    let room = rooms[level.pendulumId];
-    const sizeChanged = room && ['w', 'd', 'h'].some((key) => (
-      room.userData.size[key] !== roomLevel.room.size[key]
-    ));
-    if (!room || sizeChanged) {
-      if (room) {
-        scene.remove(room);
-        disposeVoxelRoom(room);
-      }
-      room = createVoxelRoom(roomLevel);
-      rooms[level.pendulumId] = room;
+function ensureRoom(level) {
+  const key = level.pendulumId;
+  if (rooms?.[key] || roomLoads.has(key)) return;
+  const roomLevel = levelForCamera(level, key);
+  roomLevels[key] = roomLevel;
+  const loading = createVoxelRoomAsync(roomLevel)
+    .then((room) => {
+      rooms[key] = room;
+      room.visible = activeMode === 'all' || activeMode === key;
       scene.add(room);
-    }
-    room.visible = true;
-  });
+      applySceneLayout(activeMode);
+      if (walkMode && activeMode === key) enterWalkMode(room);
+      if (typeof renderer.compileAsync === 'function') {
+        const wasVisible = room.visible;
+        room.visible = true;
+        const compilation = renderer.compileAsync(scene, camera);
+        room.visible = wasVisible;
+        compilation.catch((error) => console.error(`تعذر تجهيز مظللات غرفة ${key}.`, error));
+      }
+      if (gameLevels.some((candidate) => !rooms[candidate.pendulumId])) {
+        window.setTimeout(scheduleRoomPreload, 100);
+      }
+      return room;
+    })
+    .finally(() => roomLoads.delete(key));
+  roomLoads.set(key, loading);
+  loading.catch((error) => console.error(`تعذر تحميل غرفة ${key}.`, error));
+}
+
+function preloadNextRoom() {
+  const level = gameLevels.find((candidate) => (
+    !rooms[candidate.pendulumId] && !roomLoads.has(candidate.pendulumId)
+  ));
+  if (!level) return;
+  if (document.hidden || !sceneVisible) {
+    window.setTimeout(scheduleRoomPreload, 1000);
+    return;
+  }
+  ensureRoom(level);
+}
+
+function scheduleRoomPreload() {
+  if (document.hidden || !sceneVisible) {
+    window.setTimeout(scheduleRoomPreload, 1000);
+    return;
+  }
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(preloadNextRoom, { timeout: 2000 });
+  } else {
+    window.setTimeout(preloadNextRoom, 700);
+  }
 }
 
 function applySceneLayout(mode) {
@@ -226,8 +293,23 @@ function applySceneLayout(mode) {
     if (room) {
       room.position.x = centerX;
       pendulum.group.position.y = room.userData.ceilingY - PENDULUM_MOUNT_TOP;
+    } else {
+      const roomLevel = roomLevels[key];
+      if (roomLevel) pendulum.group.position.y = roomLevel.room.floorY
+        + roomLevel.room.size.h - PENDULUM_MOUNT_TOP;
     }
   });
+}
+
+function enterWalkMode(room) {
+  orbitControls.enabled = false;
+  const centerX = room.position.x;
+  const eyeY = room.userData.floorY + 1.65;
+  camera.position.set(centerX, eyeY, room.userData.depth / 2 - 2);
+  walkYaw = 0;
+  walkPitch = 0;
+  orbitControls.target.copy(camera.position).add(new THREE.Vector3(0, 0, -1));
+  camera.lookAt(orbitControls.target);
 }
 
 const ui = createUI(pendulums, {
@@ -259,15 +341,8 @@ const ui = createUI(pendulums, {
     if (pad) pad.hidden = !walkMode;
     if (walkMode) {
       const room = rooms?.[activeMode];
-      if (!room) return;
-      orbitControls.enabled = false;
-      const centerX = room.position.x;
-      const eyeY = room.userData.floorY + 1.65;
-      camera.position.set(centerX, eyeY, room.userData.depth / 2 - 2);
-      walkYaw = 0;
-      walkPitch = 0;
-      orbitControls.target.copy(camera.position).add(new THREE.Vector3(0, 0, -1));
-      camera.lookAt(orbitControls.target);
+      if (room) enterWalkMode(room);
+      else if (orbitControls) orbitControls.enabled = false;
     } else {
       orbitControls.enabled = true;
       frontView(activeMode, ui.state.showFresnel);
@@ -309,8 +384,15 @@ mountMobileControls(sceneWrap, movementKeys);
 scene = new THREE.Scene();
 scene.background = new THREE.Color('#d8ddd3');
 scene.fog = new THREE.Fog('#d8ddd3', 70, 150);
-renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCoarsePointer ? 1 : 2));
+renderer = new THREE.WebGLRenderer({
+  antialias: qualityLevel === 'high',
+  alpha: false,
+  powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(
+  window.devicePixelRatio || 1,
+  qualityOptions[qualityLevel].pixelRatio,
+));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.setSize(sceneWrap.clientWidth, sceneWrap.clientHeight);
 camera = new THREE.PerspectiveCamera(
@@ -343,16 +425,16 @@ orbitControls.enableRotate = true;
 orbitControls.minPolarAngle = THREE.MathUtils.degToRad(10);
 orbitControls.maxPolarAngle = THREE.MathUtils.degToRad(85);
 orbitControls.target.set(0, 0.6, 0);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = qualityLevel !== 'low';
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.setClearColor('#d8ddd3');
 scene.add(new THREE.HemisphereLight('#ffffff', '#a89a84', 0.55));
 const keyLight = new THREE.DirectionalLight('#fffcf5', 0.75);
 keyLight.position.set(7, 12, 10);
-keyLight.castShadow = true;
-const shadowMapSize = isCoarsePointer ? 1024 : 2048;
+keyLight.castShadow = qualityLevel !== 'low';
+const shadowMapSize = qualityOptions[qualityLevel].shadowMapSize;
 keyLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
 keyLight.shadow.camera.left = -20;
 keyLight.shadow.camera.right = 20;
@@ -363,9 +445,11 @@ keyLight.shadow.radius = 4;
 scene.add(keyLight);
 const fillLight = new THREE.DirectionalLight('#f0f4ff', 0.25);
 fillLight.position.set(-8, 5, 6);
+fillLight.visible = qualityLevel !== 'low';
 scene.add(fillLight);
 const rimLight = new THREE.DirectionalLight('#fff4e0', 0.4);
 rimLight.position.set(0, 8, -8);
+rimLight.visible = qualityLevel === 'high';
 scene.add(rimLight);
 scene.environmentIntensity = 0.85;
 scene.fog = new THREE.Fog('#d8ddd3', 70, 150);
@@ -383,28 +467,144 @@ Object.values(pendulums).forEach(({ group }) => {
   });
 });
 
-const composerWidth = sceneWrap.clientWidth;
-const composerHeight = sceneWrap.clientHeight;
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-ssaoPass = new SSAOPass(scene, camera, composerWidth, composerHeight);
-ssaoPass.kernelRadius = 0.6;
-ssaoPass.minDistance = 0.004;
-ssaoPass.maxDistance = 0.06;
-composer.addPass(ssaoPass);
-bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(composerWidth, composerHeight),
-  0.16,
-  0.28,
-  0.92,
-);
-composer.addPass(bloomPass);
-vignettePass = new ShaderPass(VignetteShader);
-vignettePass.uniforms.offset.value = 0.88;
-vignettePass.uniforms.darkness.value = 0.26;
-composer.addPass(vignettePass);
-composer.addPass(new OutputPass());
-effectComposer = composer;
+function createEffectComposer() {
+  if (effectComposer) return;
+  const composerWidth = sceneWrap.clientWidth;
+  const composerHeight = sceneWrap.clientHeight;
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  ssaoPass = new SSAOPass(scene, camera, composerWidth, composerHeight);
+  ssaoPass.kernelRadius = 0.6;
+  ssaoPass.minDistance = 0.004;
+  ssaoPass.maxDistance = 0.06;
+  composer.addPass(ssaoPass);
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(composerWidth, composerHeight),
+    0.16,
+    0.28,
+    0.92,
+  );
+  composer.addPass(bloomPass);
+  vignettePass = new ShaderPass(VignetteShader);
+  vignettePass.uniforms.offset.value = 0.88;
+  vignettePass.uniforms.darkness.value = 0.26;
+  composer.addPass(vignettePass);
+  composer.addPass(new OutputPass());
+  effectComposer = composer;
+}
+if (qualityLevel !== 'low') createEffectComposer();
+
+const qualitySelect = document.querySelector('#scene-quality');
+if (!qualitySelect) throw new Error('The scene quality selector is missing.');
+qualitySelect.value = qualityPreference;
+let interactionActive = false;
+let interactionEndTimeout = 0;
+let pixelRatioAnimation = 0;
+
+function resizeRendererForPixelRatio(pixelRatio) {
+  const nextPixelRatio = Math.min(window.devicePixelRatio || 1, pixelRatio);
+  if (Math.abs(renderer.getPixelRatio() - nextPixelRatio) < 0.01) return;
+  renderer.setPixelRatio(nextPixelRatio);
+  const width = sceneWrap.clientWidth;
+  const height = sceneWrap.clientHeight;
+  if (width > 0 && height > 0) {
+    renderer.setSize(width, height);
+    effectComposer?.setPixelRatio(nextPixelRatio);
+  }
+}
+
+function targetPixelRatio(duringInteraction = interactionActive) {
+  const baseRatio = Math.min(window.devicePixelRatio || 1, qualityOptions[qualityLevel].pixelRatio);
+  return duringInteraction ? Math.max(0.75, baseRatio * 0.75) : baseRatio;
+}
+
+function animatePixelRatio(target, duration = 140) {
+  window.clearTimeout(pixelRatioAnimation);
+  const start = renderer.getPixelRatio();
+  if (Math.abs(start - target) < 0.01) {
+    pixelRatioAnimation = 0;
+    return;
+  }
+  let step = 0;
+  const steps = 3;
+  const update = () => {
+    step += 1;
+    const progress = step / steps;
+    const eased = 1 - (1 - progress) ** 3;
+    resizeRendererForPixelRatio(start + (target - start) * eased);
+    if (step < steps) pixelRatioAnimation = window.setTimeout(update, duration / steps);
+    else pixelRatioAnimation = 0;
+  };
+  pixelRatioAnimation = window.setTimeout(update, 0);
+}
+
+function beginCameraInteraction() {
+  interactionActive = true;
+  window.clearTimeout(interactionEndTimeout);
+  window.clearTimeout(pixelRatioAnimation);
+  pixelRatioAnimation = 0;
+  resizeRendererForPixelRatio(targetPixelRatio(true));
+}
+
+function endCameraInteraction() {
+  window.clearTimeout(interactionEndTimeout);
+  interactionEndTimeout = window.setTimeout(() => {
+    interactionActive = false;
+    animatePixelRatio(targetPixelRatio(false));
+  }, 190);
+}
+
+function applyQualityLevel(nextQuality) {
+  if (!Object.hasOwn(qualityOptions, nextQuality)) {
+    throw new Error(`Unknown scene quality: ${nextQuality}`);
+  }
+  qualityLevel = nextQuality;
+  lightPerformanceMode = qualityLevel === 'low';
+  renderer.shadowMap.enabled = qualityLevel !== 'low';
+  keyLight.castShadow = qualityLevel !== 'low';
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const nextShadowMapSize = qualityOptions[qualityLevel].shadowMapSize;
+  if (keyLight.shadow.mapSize.x !== nextShadowMapSize) {
+    keyLight.shadow.map?.dispose();
+    keyLight.shadow.map = null;
+    keyLight.shadow.mapSize.set(nextShadowMapSize, nextShadowMapSize);
+    keyLight.shadow.needsUpdate = true;
+  }
+  fillLight.visible = qualityLevel !== 'low';
+  rimLight.visible = qualityLevel === 'high';
+  if (qualityLevel !== 'low') createEffectComposer();
+  ssaoPass && (ssaoPass.enabled = qualityLevel === 'high' && realismEnabled);
+  bloomPass && (bloomPass.enabled = qualityLevel !== 'low' && realismEnabled);
+  vignettePass && (vignettePass.enabled = qualityLevel !== 'low' && realismEnabled);
+  animatePixelRatio(targetPixelRatio(), 180);
+}
+
+function detectAutomaticQuality() {
+  if (shouldStartLow) return 'low';
+  return hasLowResources ? 'medium' : 'high';
+}
+
+qualitySelect.addEventListener('change', () => {
+  qualityPreference = qualitySelect.value;
+  frameRateStart = 0;
+  frameRateCount = 0;
+  lowFpsWindows = 0;
+  highFpsWindows = 0;
+  lastAutomaticQualityChange = performance.now();
+  try {
+    window.localStorage.setItem('scene-quality', qualityPreference);
+  } catch (error) {
+    console.error('تعذر حفظ تفضيل جودة المشهد.', error);
+  }
+  applyQualityLevel(qualityPreference === 'auto' ? detectAutomaticQuality() : qualityPreference);
+});
+
+orbitControls.addEventListener('start', beginCameraInteraction);
+orbitControls.addEventListener('end', endCameraInteraction);
+renderer.domElement.addEventListener('wheel', beginCameraInteraction, { passive: true });
+renderer.domElement.addEventListener('wheel', endCameraInteraction, { passive: true });
+renderer.domElement.addEventListener('pointerup', endCameraInteraction, { passive: true });
+renderer.domElement.addEventListener('pointercancel', endCameraInteraction, { passive: true });
 
 // No floating particles: the bright gallery reads cleaner without them.
 dustPoints = null;
@@ -632,6 +832,35 @@ dragCanvas.addEventListener('dblclick', () => {
 const clock = new THREE.Clock();
 let refreshElapsed = 0;
 let readoutElapsed = 0;
+let animationFrameId = 0;
+let pageVisible = !document.hidden;
+let sceneVisible = typeof IntersectionObserver === 'undefined';
+let frameRateStart = 0;
+let frameRateCount = 0;
+let lowFpsWindows = 0;
+let highFpsWindows = 0;
+let lastAutomaticQualityChange = 0;
+let physicsAccumulator = 0;
+const physicsStep = 1 / 120;
+const maxPhysicsSteps = 6;
+const allPendulums = Object.values(pendulums);
+const animationFlags = {
+  play: false,
+  showForces: true,
+  showLabels: true,
+  detail: true,
+  showFresnel: true,
+  render: true,
+};
+function updateActivePendulums(step) {
+  if (activeMode === 'all') {
+    for (let index = 0; index < allPendulums.length; index += 1) {
+      allPendulums[index].update(step, animationFlags);
+    }
+  } else {
+    pendulums[activeMode].update(step, animationFlags);
+  }
+}
 const modeLabels = {
   spring: 'النواس المرن',
   torsion: 'نواس الفتل',
@@ -679,52 +908,55 @@ function updateSceneReadouts() {
 function moveFirstPerson(delta) {
   if (!camera || !orbitControls || !walkMode || activeMode === 'all' || movementKeys.size === 0) return;
   const roomCenter = stage[activeMode]?.x ?? 0;
-  const forward = orbitControls.target.clone().sub(camera.position);
-  forward.y = 0;
-  if (forward.lengthSq() < 0.001) forward.set(0, 0, 1);
-  forward.normalize();
-  const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
-  const movement = new THREE.Vector3();
-  if (movementKeys.has('w')) movement.add(forward);
-  if (movementKeys.has('s')) movement.sub(forward);
-  if (movementKeys.has('d')) movement.add(right);
-  if (movementKeys.has('a')) movement.sub(right);
-  if (movement.lengthSq() === 0) return;
-  movement.normalize().multiplyScalar(1.9 * delta);
+  walkForward.copy(orbitControls.target).sub(camera.position);
+  walkForward.y = 0;
+  if (walkForward.lengthSq() < 0.001) walkForward.set(0, 0, 1);
+  walkForward.normalize();
+  walkRight.crossVectors(walkForward, worldUp).normalize();
+  walkMovement.set(0, 0, 0);
+  if (movementKeys.has('w')) walkMovement.add(walkForward);
+  if (movementKeys.has('s')) walkMovement.sub(walkForward);
+  if (movementKeys.has('d')) walkMovement.add(walkRight);
+  if (movementKeys.has('a')) walkMovement.sub(walkRight);
+  if (walkMovement.lengthSq() === 0) return;
+  walkMovement.normalize().multiplyScalar(1.9 * delta);
 
-  const nextCamera = camera.position.clone().add(movement);
-  const nextTarget = orbitControls.target.clone().add(movement);
-  const localNextX = nextCamera.x - roomCenter;
-  const localNextZ = nextCamera.z;
+  walkNextCamera.copy(camera.position).add(walkMovement);
+  walkNextTarget.copy(orbitControls.target).add(walkMovement);
+  const localNextX = walkNextCamera.x - roomCenter;
+  const localNextZ = walkNextCamera.z;
   const room = rooms?.[activeMode];
   const halfWidth = (room?.userData.width ?? 8) / 2;
   const halfDepth = (room?.userData.depth ?? 8) / 2;
   if (Math.abs(localNextX) <= halfWidth - 0.7 && Math.abs(localNextZ) <= halfDepth - 0.7) {
-    camera.position.copy(nextCamera);
-    orbitControls.target.copy(nextTarget);
+    camera.position.copy(walkNextCamera);
+    orbitControls.target.copy(walkNextTarget);
   }
 }
 
+const bobShadowSpecs = [
+  ['simple', pendulums.simple.group.userData.bob, 'simple'],
+  ['compound', pendulums.compound.group.userData.centre, 'compound'],
+  ['torsion', pendulums.torsion.group.userData.masses[0], 'torsion'],
+];
+const bobShadowWorldPosition = new THREE.Vector3();
+
 function updateBobShadows() {
-  const specs = {
-    simple: { object: pendulums.simple.group.userData.bob, room: 'simple' },
-    compound: { object: pendulums.compound.group.userData.centre, room: 'compound' },
-    torsion: { object: pendulums.torsion.group.userData.masses[0], room: 'torsion' },
-  };
-  Object.entries(specs).forEach(([key, { object, room }]) => {
+  for (let index = 0; index < bobShadowSpecs.length; index += 1) {
+    const [key, object, room] = bobShadowSpecs[index];
     const shadow = bobShadows[key];
-    if (!shadow) return;
+    if (!shadow) continue;
     shadow.visible = activeMode === 'all' || activeMode === key;
-    if (!shadow.visible) return;
+    if (!shadow.visible) continue;
     const roomData = rooms?.[room];
     const floorY = roomData?.userData.floorY ?? -2.18;
-    const world = object.getWorldPosition(new THREE.Vector3());
-    shadow.position.set(world.x, floorY + 0.012, world.z);
-    const height = Math.max(0, world.y - floorY);
+    object.getWorldPosition(bobShadowWorldPosition);
+    shadow.position.set(bobShadowWorldPosition.x, floorY + 0.012, bobShadowWorldPosition.z);
+    const height = Math.max(0, bobShadowWorldPosition.y - floorY);
     const scale = THREE.MathUtils.clamp(0.45 + height * 0.15, 0.45, 1.4);
     shadow.scale.setScalar(scale);
     shadow.material.opacity = THREE.MathUtils.clamp(0.32 - height * 0.04, 0.12, 0.32);
-  });
+  }
 }
 function constrainCameraToRoom(delta) {
   if (activeMode === 'all') return;
@@ -732,59 +964,72 @@ function constrainCameraToRoom(delta) {
   if (!room) return;
   const roomCenterX = room.position.x;
   const margin = 0.65;
-  const bounds = {
-    minX: roomCenterX - room.userData.width / 2 + margin,
-    maxX: roomCenterX + room.userData.width / 2 - margin,
-    minY: room.userData.floorY + (walkMode ? 1.65 : margin),
-    maxY: room.userData.ceilingY - 0.55,
-    minZ: -room.userData.depth / 2 + margin,
-    maxZ: room.userData.depth / 2 - margin,
-  };
+  const minX = roomCenterX - room.userData.width / 2 + margin;
+  const maxX = roomCenterX + room.userData.width / 2 - margin;
+  const minY = room.userData.floorY + (walkMode ? 1.65 : margin);
+  const maxY = room.userData.ceilingY - 0.55;
+  const minZ = -room.userData.depth / 2 + margin;
+  const maxZ = room.userData.depth / 2 - margin;
 
   if (walkMode) {
-    const constrainedPosition = camera.position.clone();
-    constrainedPosition.x = THREE.MathUtils.clamp(constrainedPosition.x, bounds.minX, bounds.maxX);
-    constrainedPosition.y = THREE.MathUtils.clamp(constrainedPosition.y, bounds.minY, bounds.maxY);
-    constrainedPosition.z = THREE.MathUtils.clamp(constrainedPosition.z, bounds.minZ, bounds.maxZ);
-    const correction = constrainedPosition.sub(camera.position);
-    if (correction.lengthSq() === 0) return;
-    camera.position.add(correction);
-    orbitControls.target.add(correction);
+    cameraConstraintPosition.copy(camera.position);
+    cameraConstraintPosition.x = THREE.MathUtils.clamp(cameraConstraintPosition.x, minX, maxX);
+    cameraConstraintPosition.y = THREE.MathUtils.clamp(cameraConstraintPosition.y, minY, maxY);
+    cameraConstraintPosition.z = THREE.MathUtils.clamp(cameraConstraintPosition.z, minZ, maxZ);
+    cameraConstraintCorrection.copy(cameraConstraintPosition).sub(camera.position);
+    if (cameraConstraintCorrection.lengthSq() === 0) return;
+    camera.position.add(cameraConstraintCorrection);
+    orbitControls.target.add(cameraConstraintCorrection);
     return;
   }
 
-  const boundedTarget = orbitControls.target.clone();
-  boundedTarget.x = THREE.MathUtils.clamp(boundedTarget.x, bounds.minX, bounds.maxX);
-  boundedTarget.y = THREE.MathUtils.clamp(boundedTarget.y, bounds.minY, bounds.maxY);
-  boundedTarget.z = THREE.MathUtils.clamp(boundedTarget.z, bounds.minZ, bounds.maxZ);
-  const panCorrection = boundedTarget.sub(orbitControls.target);
-  if (panCorrection.lengthSq() > 0) {
-    orbitControls.target.add(panCorrection);
-    camera.position.add(panCorrection);
+  cameraConstraintTarget.copy(orbitControls.target);
+  cameraConstraintTarget.x = THREE.MathUtils.clamp(cameraConstraintTarget.x, minX, maxX);
+  cameraConstraintTarget.y = THREE.MathUtils.clamp(cameraConstraintTarget.y, minY, maxY);
+  cameraConstraintTarget.z = THREE.MathUtils.clamp(cameraConstraintTarget.z, minZ, maxZ);
+  cameraConstraintCorrection.copy(cameraConstraintTarget).sub(orbitControls.target);
+  if (cameraConstraintCorrection.lengthSq() > 0) {
+    orbitControls.target.add(cameraConstraintCorrection);
+    camera.position.add(cameraConstraintCorrection);
   }
 
-  const offset = camera.position.clone().sub(orbitControls.target);
-  const distance = offset.length();
+  cameraConstraintOffset.copy(camera.position).sub(orbitControls.target);
+  const distance = cameraConstraintOffset.length();
   if (distance < 0.1) return;
-  cameraWallRaycaster.set(orbitControls.target, offset.normalize());
-  cameraWallRaycaster.far = distance;
-  const wallHit = cameraWallRaycaster.intersectObject(room, true)
-    .find((hit) => hit.distance > 0.2 && hit.distance < distance - 0.15);
-  if (!wallHit) return;
-  const safeDistance = Math.max(0.8, wallHit.distance - 0.25);
-  const safePosition = orbitControls.target.clone().addScaledVector(cameraWallRaycaster.ray.direction, safeDistance);
-  camera.position.lerp(safePosition, 1 - Math.exp(-Math.max(0, delta) * 12));
+  cameraConstraintOffset.normalize();
+  // Avoid raycasting the camera against every face in the voxel-room mesh each frame.
+  let wallDistance = distance;
+  const target = orbitControls.target;
+  const roomMinX = room.position.x - room.userData.width / 2;
+  const roomMaxX = room.position.x + room.userData.width / 2;
+  const roomMinY = room.userData.floorY - 1;
+  const roomMaxY = room.userData.ceilingY;
+  const roomMinZ = -room.userData.depth / 2;
+  const roomMaxZ = room.userData.depth / 2;
+  if (cameraConstraintOffset.x > 0.0001) wallDistance = Math.min(wallDistance, (roomMaxX - target.x) / cameraConstraintOffset.x);
+  else if (cameraConstraintOffset.x < -0.0001) wallDistance = Math.min(wallDistance, (roomMinX - target.x) / cameraConstraintOffset.x);
+  if (cameraConstraintOffset.y > 0.0001) wallDistance = Math.min(wallDistance, (roomMaxY - target.y) / cameraConstraintOffset.y);
+  else if (cameraConstraintOffset.y < -0.0001) wallDistance = Math.min(wallDistance, (roomMinY - target.y) / cameraConstraintOffset.y);
+  if (cameraConstraintOffset.z > 0.0001) wallDistance = Math.min(wallDistance, (roomMaxZ - target.z) / cameraConstraintOffset.z);
+  else if (cameraConstraintOffset.z < -0.0001) wallDistance = Math.min(wallDistance, (roomMinZ - target.z) / cameraConstraintOffset.z);
+  if (wallDistance >= distance - 0.15) return;
+  const safeDistance = Math.max(0.8, wallDistance - 0.25);
+  cameraConstraintSafePosition.copy(orbitControls.target)
+    .addScaledVector(cameraConstraintOffset, safeDistance);
+  camera.position.lerp(cameraConstraintSafePosition, 1 - Math.exp(-Math.max(0, delta) * 12));
 }
 
 function updateSpringTrail() {
-  if (!springTrail || activeMode !== 'spring' || !ui.state.play) return;
+  if (lightPerformanceMode || !springTrail || activeMode !== 'spring' || !ui.state.play) return;
   const body = pendulums.spring.group.userData.body;
-  const world = body.getWorldPosition(new THREE.Vector3());
-  springTrailPoints.unshift({ x: world.x, y: world.y, z: world.z });
-  if (springTrailPoints.length > SPRING_TRAIL_MAX) springTrailPoints.pop();
+  for (let index = Math.min(springTrailPointCount, SPRING_TRAIL_MAX - 1); index > 0; index -= 1) {
+    springTrailPoints[index].copy(springTrailPoints[index - 1]);
+  }
+  body.getWorldPosition(springTrailPoints[0]);
+  springTrailPointCount = Math.min(SPRING_TRAIL_MAX, springTrailPointCount + 1);
   const positions = springTrail.geometry.attributes.position.array;
   const colors = springTrail.geometry.attributes.color.array;
-  const count = springTrailPoints.length;
+  const count = springTrailPointCount;
   for (let index = 0; index < count; index += 1) {
     const point = springTrailPoints[index];
     positions[index * 3] = point.x;
@@ -800,30 +1045,71 @@ function updateSpringTrail() {
   springTrail.geometry.attributes.color.needsUpdate = true;
 }
 
-function animate() {
-  requestAnimationFrame(animate);
-  const frameDelta = clock.getDelta();
-  const dt = frameDelta * (ui.state.playbackSpeed ?? 1);
+function updateAutomaticQuality(timestamp) {
+  if (qualityPreference !== 'auto') return;
+  if (!frameRateStart) frameRateStart = timestamp;
+  frameRateCount += 1;
+  const elapsed = timestamp - frameRateStart;
+  if (elapsed < 2000) return;
+  const framesPerSecond = frameRateCount / (elapsed / 1000);
+  frameRateStart = timestamp;
+  frameRateCount = 0;
+  lowFpsWindows = framesPerSecond < 40 ? lowFpsWindows + 1 : 0;
+  highFpsWindows = framesPerSecond > 58 ? highFpsWindows + 1 : 0;
+  if (timestamp - lastAutomaticQualityChange < 10000) return;
+
+  const qualityOrder = ['low', 'medium', 'high'];
+  const currentIndex = qualityOrder.indexOf(qualityLevel);
+  let nextIndex = currentIndex;
+  if (lowFpsWindows >= 3) nextIndex = Math.max(0, currentIndex - 1);
+  else if (highFpsWindows >= 4) nextIndex = Math.min(qualityOrder.length - 1, currentIndex + 1);
+  if (nextIndex === currentIndex) return;
+
+  applyQualityLevel(qualityOrder[nextIndex]);
+  lastAutomaticQualityChange = timestamp;
+  lowFpsWindows = 0;
+  highFpsWindows = 0;
+}
+
+function animate(timestamp) {
+  animationFrameId = 0;
+  if (!pageVisible || !sceneVisible) return;
+  animationFrameId = window.requestAnimationFrame(animate);
+  updateAutomaticQuality(timestamp);
+  const frameDelta = Math.min(clock.getDelta(), 0.05);
+  const dt = Math.min(frameDelta * (ui.state.playbackSpeed ?? 1), 0.05);
   moveFirstPerson(dt);
-  const flags = {
-    play: ui.state.play,
-    showForces: ui.state.showForces,
-    showLabels: ui.state.showLabels,
-    detail: activeMode !== 'all',
-    showFresnel: ui.state.showFresnel,
-  };
-  Object.entries(pendulums).forEach(([mode, pendulum]) => {
-    flags.render = activeMode === 'all' || activeMode === mode;
-    pendulum.update(dt, flags);
-  });
+  animationFlags.play = Boolean(ui.state.play);
+  animationFlags.showForces = Boolean(ui.state.showForces);
+  animationFlags.showLabels = Boolean(ui.state.showLabels);
+  animationFlags.detail = activeMode !== 'all';
+  animationFlags.showFresnel = Boolean(ui.state.showFresnel);
+  if (animationFlags.play) {
+    physicsAccumulator += dt;
+    let steps = 0;
+    animationFlags.render = false;
+    while (physicsAccumulator >= physicsStep && steps < maxPhysicsSteps) {
+      updateActivePendulums(physicsStep);
+      physicsAccumulator -= physicsStep;
+      steps += 1;
+    }
+    if (steps === maxPhysicsSteps && physicsAccumulator >= physicsStep) {
+      physicsAccumulator %= physicsStep;
+    }
+  } else {
+    physicsAccumulator = 0;
+  }
+  animationFlags.play = false;
+  animationFlags.render = true;
+  updateActivePendulums(0);
   updateBobShadows();
   updateSpringTrail();
   realismEnabled = Boolean(ui.state.realismEnabled);
   if (dustPoints) dustPoints.visible = realismEnabled;
-  if (springTrail) springTrail.visible = realismEnabled && activeMode === 'spring';
-  if (ssaoPass) ssaoPass.enabled = realismEnabled;
-  if (bloomPass) bloomPass.enabled = realismEnabled;
-  if (vignettePass) vignettePass.enabled = realismEnabled;
+  if (springTrail) springTrail.visible = realismEnabled && qualityLevel !== 'low' && activeMode === 'spring';
+  if (ssaoPass) ssaoPass.enabled = realismEnabled && qualityLevel === 'high';
+  if (bloomPass) bloomPass.enabled = realismEnabled && qualityLevel !== 'low';
+  if (vignettePass) vignettePass.enabled = realismEnabled && qualityLevel !== 'low';
   refreshElapsed += frameDelta;
   readoutElapsed += frameDelta;
   if (refreshElapsed >= 1 / 15) {
@@ -836,12 +1122,40 @@ function animate() {
   }
   orbitControls.update();
   constrainCameraToRoom(dt);
-  if (realismEnabled && effectComposer) {
+  if (realismEnabled && qualityLevel !== 'low' && effectComposer) {
     effectComposer.render();
   } else {
     renderer.render(scene, camera);
   }
 }
+
+function syncAnimationLoop() {
+  const shouldAnimate = pageVisible && sceneVisible;
+  if (!shouldAnimate && animationFrameId) {
+    window.cancelAnimationFrame(animationFrameId);
+    animationFrameId = 0;
+    clock.stop();
+    frameRateStart = 0;
+    frameRateCount = 0;
+    physicsAccumulator = 0;
+  } else if (shouldAnimate && !animationFrameId) {
+    clock.start();
+    animationFrameId = window.requestAnimationFrame(animate);
+  }
+}
+
+if (typeof IntersectionObserver !== 'undefined') {
+  const sceneVisibilityObserver = new IntersectionObserver(([entry]) => {
+    sceneVisible = entry.isIntersecting;
+    syncAnimationLoop();
+  });
+  sceneVisibilityObserver.observe(sceneWrap);
+}
+
+document.addEventListener('visibilitychange', () => {
+  pageVisible = !document.hidden;
+  syncAnimationLoop();
+});
 
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
@@ -881,8 +1195,17 @@ function resize() {
   }
 }
 
-window.addEventListener('resize', resize);
-new ResizeObserver(resize).observe(sceneWrap);
+let resizeFrame = 0;
+function scheduleResize() {
+  if (resizeFrame) return;
+  resizeFrame = window.requestAnimationFrame(() => {
+    resizeFrame = 0;
+    resize();
+  });
+}
+
+window.addEventListener('resize', scheduleResize, { passive: true });
+new ResizeObserver(scheduleResize).observe(sceneWrap);
 
 function scheduleAutoFrame() {
   if (walkMode) return;
@@ -903,4 +1226,5 @@ document.addEventListener('input', (event) => {
   if (event.target instanceof HTMLInputElement && event.target.closest('.control')) scheduleAutoFrame();
 });
 frontView(activeMode);
-animate();
+syncAnimationLoop();
+scheduleRoomPreload();

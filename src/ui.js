@@ -1,5 +1,5 @@
 import einsteinArtwork from './scene/عالِم الفيزياء ومعادلات النجاح.png';
-import springTheory8Diagram from './scene/spring-theory-8-diagram.png';
+import springTheory8Diagram from './scene/spring-theory-8-diagram.webp';
 import springTheory9Diagram from './scene/spring-theory-9-diagram.svg';
 import simplePendulumTheory3Diagram from './scene/simple-pendulum-theory-3-diagram.svg';
 import compoundSimplePendulumQ15Diagram from './scene/compound-simple-pendulum-q15-diagram.svg';
@@ -31,6 +31,7 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
 const equationResizeObservers = new WeakMap();
+const equationVisibilityObservers = new WeakMap();
 
 function equationMarkup(latex, displayMode = false) {
   const escapedLatex = latex.replace(/[&<>"']/g, (character) => ({
@@ -133,22 +134,51 @@ function compoundInertiaTreeMarkup() {
 
 function renderEquations(root) {
   equationResizeObservers.get(root)?.disconnect();
+  equationVisibilityObservers.get(root)?.disconnect();
   const resizeObserver = new ResizeObserver((entries) => {
     entries.forEach(({ target }) => fitEquationToField(target));
   });
   equationResizeObservers.set(root, resizeObserver);
 
-  root.querySelectorAll('[data-katex]').forEach((element) => {
-    katex.render(element.dataset.katex, element, {
-      throwOnError: false,
-      displayMode: element.classList.contains('katex-display'),
+  const equations = [...root.querySelectorAll('[data-katex]')];
+  if (typeof IntersectionObserver === 'undefined') {
+    equations.forEach((element) => {
+      if (element.dataset.katexRendered) {
+        if (element.classList.contains('katex-display')) resizeObserver.observe(element);
+      } else {
+        renderEquation(element, resizeObserver);
+      }
     });
-    localizeRodNotation(element);
-    if (element.classList.contains('katex-display')) {
-      fitEquationToField(element);
-      resizeObserver.observe(element);
+    return;
+  }
+
+  const visibilityObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach(({ isIntersecting, target }) => {
+      if (!isIntersecting) return;
+      observer.unobserve(target);
+      renderEquation(target, resizeObserver);
+    });
+  }, { rootMargin: '320px 0px' });
+  equationVisibilityObservers.set(root, visibilityObserver);
+
+  equations.forEach((element) => {
+    if (element.dataset.katexRendered) {
+      if (element.classList.contains('katex-display')) resizeObserver.observe(element);
+    } else {
+      visibilityObserver.observe(element);
     }
   });
+}
+
+function renderEquation(element, resizeObserver) {
+  if (element.dataset.katexRendered) return;
+  katex.render(element.dataset.katex, element, {
+    throwOnError: false,
+    displayMode: element.classList.contains('katex-display'),
+  });
+  element.dataset.katexRendered = 'true';
+  localizeRodNotation(element);
+  if (element.classList.contains('katex-display')) resizeObserver.observe(element);
 }
 
 function localizeRodNotation(equation) {
@@ -1601,6 +1631,20 @@ function setupSymbolCarousels(root) {
   });
 }
 
+let symbolCarouselSetupVersion = 0;
+function scheduleSymbolCarouselSetup(root) {
+  const version = ++symbolCarouselSetupVersion;
+  const setup = () => {
+    if (version !== symbolCarouselSetupVersion || !root.isConnected) return;
+    setupSymbolCarousels(root);
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(setup, { timeout: 180 });
+  } else {
+    window.setTimeout(setup, 0);
+  }
+}
+
 const sourceLawContent = {
   spring: '',
   torsion: '',
@@ -2014,7 +2058,7 @@ export function createUI(pendulums, actions) {
       </section>
       <header class="topbar">
         <div class="brand">
-          <img class="brand-mark" src="${import.meta.env.BASE_URL}elite-icon.svg" alt="" aria-hidden="true" />
+          <img class="brand-mark" src="${import.meta.env.BASE_URL}elite-icon.svg" width="52" height="52" alt="" aria-hidden="true" />
           <div><h1>مختبر النواسات الأربع</h1><p>فجر الـ600 · مختبر فيزياء تفاعلي</p></div>
         </div>
         <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="pendulum-rail" aria-label="فتح قائمة النواسات">
@@ -2038,7 +2082,10 @@ export function createUI(pendulums, actions) {
               class="einstein-image"
               src="${einsteinArtwork}"
               alt="ألبرت أينشتاين يشير إلى المشاهد أمام سبورة ومعادلات ذرية، مع فقاعة عربية تقول: هذه قوانيني، ادرسها لكي تنجح!"
+              width="1008"
+              height="1080"
               fetchpriority="high"
+              decoding="async"
             />
           </div>
         </aside>
@@ -2222,6 +2269,15 @@ export function createUI(pendulums, actions) {
                         ${iconSvg('eye')}<span>إخفاء العلامات</span>
                       </button>
                     </div>
+                    <label class="scene-quality-control" for="scene-quality">
+                      <span>جودة الرسم</span>
+                      <select id="scene-quality" aria-label="جودة الرسم">
+                        <option value="auto">تلقائية</option>
+                        <option value="high">عالية</option>
+                        <option value="medium">متوسطة</option>
+                        <option value="low">منخفضة</option>
+                      </select>
+                    </label>
                   </section>
                   <div class="time-axis" id="spring-time-axis">
                     <div class="time-axis-head">
@@ -2314,6 +2370,23 @@ export function createUI(pendulums, actions) {
         </section>
       </div>
     </div>`;
+
+  const einsteinVisual = app.querySelector('.einstein-visual');
+  let einsteinIsVisible = false;
+  const updateEinsteinAnimation = () => {
+    einsteinVisual.classList.toggle('is-animation-visible', einsteinIsVisible && !document.hidden);
+  };
+  if (typeof IntersectionObserver === 'undefined') {
+    einsteinIsVisible = true;
+  } else {
+    const einsteinObserver = new IntersectionObserver(([entry]) => {
+      einsteinIsVisible = entry.isIntersecting;
+      updateEinsteinAnimation();
+    });
+    einsteinObserver.observe(einsteinVisual);
+  }
+  document.addEventListener('visibilitychange', updateEinsteinAnimation);
+  updateEinsteinAnimation();
 
   const infoBox = app.querySelector('#info-box');
   const sceneSymbolList = app.querySelector('#scene-symbol-list');
@@ -2531,6 +2604,8 @@ export function createUI(pendulums, actions) {
           const image = document.createElement('img');
           image.src = springTheory8Diagram;
           image.alt = 'رسم النواس المرن الأفقي: نابض مثبت إلى جدار وجسم على سطح أملس، مع موضعي المطال ومركز الاهتزاز.';
+          image.width = 644;
+          image.height = 371;
           image.loading = 'lazy';
           image.decoding = 'async';
           const caption = document.createElement('figcaption');
@@ -2543,6 +2618,8 @@ export function createUI(pendulums, actions) {
           const image = document.createElement('img');
           image.src = springTheory9Diagram;
           image.alt = 'مخطط عمودي لحالتي انفصال الجسم عن النابض: عند مركز الاهتزاز تكون سرعته نحو الأعلى، وعند المطال الأعظمي الموجب تكون سرعته صفراً.';
+          image.width = 720;
+          image.height = 360;
           image.loading = 'lazy';
           image.decoding = 'async';
           const caption = document.createElement('figcaption');
@@ -2555,6 +2632,8 @@ export function createUI(pendulums, actions) {
           const image = document.createElement('img');
           image.src = simplePendulumTheory3Diagram;
           image.alt = 'مخطط أصلي للنواس البسيط يوضح موضع التحرير عند θmax والموضع عند θ والموضع الشاقولي، مع فرق الارتفاع h وقوتي الثقل والشد.';
+          image.width = 520;
+          image.height = 390;
           image.loading = 'lazy';
           image.decoding = 'async';
           const caption = document.createElement('figcaption');
@@ -2567,6 +2646,8 @@ export function createUI(pendulums, actions) {
           const image = document.createElement('img');
           image.src = compoundSimplePendulumQ15Diagram;
           image.alt = 'رسم للنواس الثقلي البسيط يوضح طول الخيط L، وزاوية الانحراف θ عن الشاقول، وكتلة الكرة m، وقوتي الشد T والثقل mg.';
+          image.width = 480;
+          image.height = 350;
           image.loading = 'lazy';
           image.decoding = 'async';
           const caption = document.createElement('figcaption');
@@ -3153,13 +3234,15 @@ export function createUI(pendulums, actions) {
   renderEquations(compoundQaMultipleChoicePanel);
   const state = {
     activeMode: 'spring',
-    play: true,
+    play: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     playbackSpeed: 1,
     showForces: true,
     showEnergy: true,
     showFresnel: true,
     audioEnabled: false,
-    realismEnabled: !window.matchMedia('(pointer: coarse)').matches,
+    realismEnabled: !window.matchMedia('(pointer: coarse)').matches
+      && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      && !document.documentElement.classList.contains('lite'),
     showLabels: true,
     walkMode: false,
   };
@@ -3858,7 +3941,7 @@ export function createUI(pendulums, actions) {
     renderSceneSymbols(mode);
     const symbolGuideRoot = app.querySelector('#symbol-guide-content');
     symbolGuideRoot.innerHTML = renderSymbolGuide(mode);
-    setupSymbolCarousels(symbolGuideRoot);
+    scheduleSymbolCarouselSetup(symbolGuideRoot);
     app.querySelector('.scene-key-label').textContent = mode === 'all'
       ? 'دليل رموز النواسات الأربعة: المعاني والوحدات والقوانين'
       : `دليل رموز ${modeTitles[mode]}: المعاني والوحدات والقوانين`;
@@ -3981,13 +4064,17 @@ export function createUI(pendulums, actions) {
   });
   const sceneRealismToggle = app.querySelector('#scene-realism-toggle');
   const setRealismPressed = (on) => {
-    state.realismEnabled = Boolean(on);
+    state.realismEnabled = Boolean(on) && !document.documentElement.classList.contains('lite');
     sceneRealismToggle.setAttribute('aria-pressed', String(state.realismEnabled));
     sceneRealismToggle.classList.toggle('is-active', state.realismEnabled);
-    sceneRealismToggle.title = state.realismEnabled ? 'إيقاف الوضع الواقعي' : 'تفعيل الوضع الواقعي';
-    sceneRealismToggle.setAttribute('aria-label', state.realismEnabled ? 'إيقاف الوضع الواقعي' : 'تفعيل الوضع الواقعي');
+    sceneRealismToggle.disabled = document.documentElement.classList.contains('lite');
+    sceneRealismToggle.title = sceneRealismToggle.disabled
+      ? 'أوقف الوضع الواقعي تلقائيا لتخفيف الأداء'
+      : state.realismEnabled ? 'إيقاف الوضع الواقعي' : 'تفعيل الوضع الواقعي';
+    sceneRealismToggle.setAttribute('aria-label', sceneRealismToggle.title);
   };
   sceneRealismToggle.addEventListener('click', () => setRealismPressed(!state.realismEnabled));
+  window.addEventListener('lite-mode', () => setRealismPressed(false));
   setRealismPressed(state.realismEnabled);
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || document.fullscreenElement) return;

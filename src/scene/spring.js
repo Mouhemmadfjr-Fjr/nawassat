@@ -90,7 +90,8 @@ export function createSpringPendulum(xStage = -5.7) {
   group.add(mass);
   const springPosition = new THREE.Vector3();
   const springMaterial = createMetalMaterial('#5c7f92', { roughness: 0.2 });
-  let spring = createHelix(0.8, { material: springMaterial });
+  const helixReferenceLength = 0.8;
+  let spring = createHelix(helixReferenceLength, { material: springMaterial });
   group.add(spring);
 
   const naturalEndY = top - scale * naturalLength;
@@ -465,8 +466,8 @@ export function createSpringPendulum(xStage = -5.7) {
 
   function update(dt, flags) {
     if (flags.play) time += dt;
-    const values = stats();
     if (flags.render === false) return;
+    const values = stats();
     const y = equilibriumPosition() - motionScale * values.x;
     const radius = bodyRadius();
     mass.scale.setScalar(radius);
@@ -474,10 +475,7 @@ export function createSpringPendulum(xStage = -5.7) {
 
     const nextHelixLength = top - (y + radius);
     if (Math.abs(nextHelixLength - helixLength) > 0.002) {
-      group.remove(spring);
-      spring.geometry.dispose();
-      spring = createHelix(nextHelixLength, { material: springMaterial });
-      group.add(spring);
+      spring.scale.y = nextHelixLength / helixReferenceLength;
       helixLength = nextHelixLength;
     }
     spring.position.set(0, top, 0);

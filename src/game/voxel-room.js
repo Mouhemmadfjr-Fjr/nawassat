@@ -147,23 +147,49 @@ function createRoomGeometry(grid, width, depth, transparent) {
     });
   });
 
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  geometry.computeBoundingSphere();
-  return geometry;
+  const vertexCount = positions.length / 3;
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
+    indices: vertexCount > 65535 ? new Uint32Array(indices) : new Uint16Array(indices),
+  };
 }
 
-export function createVoxelRoom(level) {
+function validateRoomLevel(level) {
   const size = level.room.size;
   if (!size || !Number.isInteger(size.w) || !Number.isInteger(size.d) || !Number.isInteger(size.h)
     || size.w < 16 || size.d < 16 || size.h < 10) {
     throw new RangeError(`Level "${level.id}" must define a room size of at least 16×16×10 meters.`);
   }
+  return size;
+}
+
+export function buildVoxelRoomGeometryData(level) {
+  const size = validateRoomLevel(level);
   const dimensions = { width: size.w, depth: size.d, height: size.h };
   const { grid, width, depth } = makeRoomGrid(level, dimensions);
+  return {
+    opaque: createRoomGeometry(grid, width, depth, false),
+    transparent: createRoomGeometry(grid, width, depth, true),
+    blockCount: grid.size,
+  };
+}
+
+function createGeometry(data) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(data.uvs, 2));
+  geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+  geometry.computeBoundingSphere();
+  return geometry;
+}
+
+export function createVoxelRoomFromGeometryData(level, geometryData) {
+  const size = validateRoomLevel(level);
+  const width = size.w;
+  const depth = size.d;
   const atlas = createAtlas(roomTheme);
   const group = new THREE.Group();
   group.position.set(level.room.centerX, level.room.floorY, 0);
@@ -173,7 +199,7 @@ export function createVoxelRoom(level) {
     roughness: 0.88,
     metalness: 0.02,
   });
-  const roomMesh = new THREE.Mesh(createRoomGeometry(grid, width, depth, false), opaqueMaterial);
+  const roomMesh = new THREE.Mesh(createGeometry(geometryData.opaque), opaqueMaterial);
   roomMesh.castShadow = true;
   roomMesh.receiveShadow = true;
   group.add(roomMesh);
@@ -187,7 +213,7 @@ export function createVoxelRoom(level) {
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const glassMesh = new THREE.Mesh(createRoomGeometry(grid, width, depth, true), glassMaterial);
+  const glassMesh = new THREE.Mesh(createGeometry(geometryData.transparent), glassMaterial);
   glassMesh.renderOrder = 1;
   group.add(glassMesh);
 
@@ -198,12 +224,62 @@ export function createVoxelRoom(level) {
   group.userData.floorY = level.room.floorY;
   group.userData.ceilingY = level.room.floorY + size.h;
   group.userData.levelId = level.id;
-  group.userData.blockCount = grid.size;
+  group.userData.blockCount = geometryData.blockCount;
   group.userData.width = width * CELL;
   group.userData.depth = depth * CELL;
   group.userData.height = size.h * CELL;
   group.userData.size = { w: size.w, d: size.d, h: size.h };
   return group;
+}
+
+export function createVoxelRoom(level) {
+  return createVoxelRoomFromGeometryData(level, buildVoxelRoomGeometryData(level));
+}
+
+let geometryWorker;
+let nextRoomRequestId = 1;
+const pendingRoomRequests = new Map();
+
+function getGeometryWorker() {
+  if (geometryWorker) return geometryWorker;
+  geometryWorker = new Worker(new URL('./voxel-room-worker.js', import.meta.url), { type: 'module' });
+  geometryWorker.addEventListener('message', ({ data }) => {
+    const request = pendingRoomRequests.get(data.requestId);
+    if (!request) return;
+    pendingRoomRequests.delete(data.requestId);
+    if (data.error) request.reject(new Error(data.error));
+    else {
+      try {
+        request.resolve(createVoxelRoomFromGeometryData(request.level, data.geometryData));
+      } catch (error) {
+        request.reject(error);
+      }
+    }
+  });
+  const rejectPending = (event) => {
+    const error = event.error ?? new Error(event.message || 'Voxel room worker failed.');
+    pendingRoomRequests.forEach(({ reject }) => reject(error));
+    pendingRoomRequests.clear();
+    geometryWorker?.terminate();
+    geometryWorker = null;
+  };
+  geometryWorker.addEventListener('error', rejectPending);
+  geometryWorker.addEventListener('messageerror', rejectPending);
+  return geometryWorker;
+}
+
+export function createVoxelRoomAsync(level) {
+  const requestId = nextRoomRequestId;
+  nextRoomRequestId += 1;
+  return new Promise((resolve, reject) => {
+    pendingRoomRequests.set(requestId, { resolve, reject, level });
+    try {
+      getGeometryWorker().postMessage({ requestId, level });
+    } catch (error) {
+      pendingRoomRequests.delete(requestId);
+      reject(error);
+    }
+  });
 }
 
 export function disposeVoxelRoom(room) {

@@ -73,6 +73,8 @@ export function createSimplePendulum(xStage = 1.9) {
     pivotPoint.clone().add(new THREE.Vector3(0, -scale, 0)),
     pivotPoint.clone().add(new THREE.Vector3(0, -scale, 0)),
   ], { color: COLORS.path, dash: 0.1, gap: 0.1 });
+  let pathLength = Number.NaN;
+  let pathAmplitude = Number.NaN;
   group.add(path);
   const angleArc = createArcArrow({ radius: 0.56, axis: 'z', color: COLORS.restoring });
   const thetaLabel = createLabel('θ');
@@ -154,27 +156,8 @@ export function createSimplePendulum(xStage = 1.9) {
     return initialAngle;
   }
 
-  function update(dt, flags) {
-    if (flags.play) {
-      time += dt;
-      const stepCount = Math.max(1, Math.ceil(dt * 120));
-      const stepSize = dt / stepCount;
-      for (let step = 0; step < stepCount; step += 1) {
-        numericalState = stepPendulumRK4(numericalState, params.g / params.L, stepSize);
-      }
-    }
-
-    const values = stats();
-    if (flags.render === false) return;
-    const length = params.L * scale;
-    const bobPosition = pivotPoint.clone().add(new THREE.Vector3(
-      length * Math.sin(values.theta),
-      -length * Math.cos(values.theta),
-      0,
-    ));
-    bob.position.copy(bobPosition);
-    string.userData.set(pivotPoint, bobPosition);
-
+  function updatePath(length) {
+    if (length === pathLength && params.thetaMax === pathAmplitude) return;
     const pathPoints = [];
     for (let index = 0; index <= 64; index += 1) {
       const angle = -params.thetaMax + 2 * params.thetaMax * index / 64;
@@ -185,6 +168,30 @@ export function createSimplePendulum(xStage = 1.9) {
       )));
     }
     path.setPoints(pathPoints);
+    pathLength = length;
+    pathAmplitude = params.thetaMax;
+  }
+
+  function update(dt, flags) {
+    if (flags.play) {
+      time += dt;
+      const stepCount = Math.max(1, Math.ceil(dt * 120));
+      const stepSize = dt / stepCount;
+      for (let step = 0; step < stepCount; step += 1) {
+        numericalState = stepPendulumRK4(numericalState, params.g / params.L, stepSize);
+      }
+    }
+    if (flags.render === false) return;
+    const values = stats();
+    const length = params.L * scale;
+    const bobPosition = pivotPoint.clone().add(new THREE.Vector3(
+      length * Math.sin(values.theta),
+      -length * Math.cos(values.theta),
+      0,
+    ));
+    bob.position.copy(bobPosition);
+    string.userData.set(pivotPoint, bobPosition);
+    updatePath(length);
     angleArc.set(pivotPoint.clone().add(new THREE.Vector3(0, 0, 0.1)), -Math.PI / 2, -Math.PI / 2 + values.theta, 0.56);
     thetaLabel.position.set(
       pivotPoint.x + 0.47 * Math.sin(values.theta / 2),

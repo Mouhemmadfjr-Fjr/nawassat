@@ -145,7 +145,7 @@ button, input {
   color: var(--text);
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
 }
 
 .nav-tab.active {
@@ -225,6 +225,7 @@ button, input {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .toolbar {
@@ -365,6 +366,7 @@ button, input {
 
 /* Energy panel toggle and mobile-friendly controls */
 .energy-hidden { display: none !important; }
+button { touch-action: manipulation; }
 .tool-btn, .nav-tab { touch-action: manipulation; }
 #scene-wrap { overflow: hidden; border-radius: 0 0 18px 18px; }
 @media (max-width: 600px) {
@@ -2024,7 +2026,6 @@ footer { color: #5a685f; }
   border-color: rgba(196, 154, 86, .62);
   background: #101a25;
   box-shadow: 0 0 28px rgba(245, 177, 64, .12), 0 16px 38px rgba(0, 0, 0, .22);
-  animation: einstein-camera-push 8s ease-in-out infinite alternate;
 }
 
 .einstein-visual {
@@ -2042,15 +2043,13 @@ footer { color: #5a685f; }
   object-fit: contain;
 }
 
+.einstein-visual.is-animation-visible .einstein-image {
+  animation: einstein-camera-push 8s ease-in-out infinite alternate;
+}
+
 @keyframes einstein-camera-push {
-  from {
-    transform: scale(1);
-    box-shadow: 0 0 20px rgba(245, 177, 64, .1), 0 16px 38px rgba(0, 0, 0, .22);
-  }
-  to {
-    transform: scale(1.025);
-    box-shadow: 0 0 34px rgba(245, 177, 64, .2), 0 20px 42px rgba(0, 0, 0, .25);
-  }
+  from { transform: scale(1); }
+  to { transform: scale(1.025); }
 }
 
 .spring-graphs {
@@ -8103,6 +8102,26 @@ input:focus-visible {
   flex-wrap: wrap;
   gap: 7px;
 }
+.scene-quality-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 9px;
+  color: var(--ui-text, #29332d);
+  font: 700 .76rem 'Cairo', sans-serif;
+}
+.scene-quality-control select {
+  min-height: 40px;
+  max-width: 180px;
+  padding: 5px 10px;
+  border: 1px solid var(--ui-border, #d4d7d0);
+  border-radius: 9px;
+  background: var(--ui-surface, #f8f8f4);
+  color: inherit;
+  font: inherit;
+  touch-action: manipulation;
+}
 .camera-preset,
 .scene-mode-toggle {
   display: inline-flex;
@@ -8118,6 +8137,7 @@ input:focus-visible {
   color: var(--ui-text, #29332d);
   font: 700 .76rem 'Cairo', sans-serif;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .camera-preset .ui-icon,
 .scene-mode-toggle .ui-icon {
@@ -8296,8 +8316,8 @@ input:focus-visible {
   cursor: wait;
 }
 @keyframes pwa-notice-enter {
-  from { opacity: 0; translate: 0 -8px; }
-  to { opacity: 1; translate: 0 0; }
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .pwa-install-notice {
@@ -8367,5 +8387,67 @@ input:focus-visible {
   .scene-visual #scene-wrap,
   .app-shell.sidebar-collapsed .scene-visual #scene-wrap {
     height: clamp(300px, 78dvh, 540px);
+  }
+}
+
+button,
+a,
+[role="button"],
+summary {
+  touch-action: manipulation;
+}
+
+.spring-qa-group-content:not([hidden]) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1200px;
+}
+
+.spring-qa-question-figure,
+.spring-qa-problem-illustration,
+.scene-readout-card {
+  contain: layout paint;
+}
+
+.lite *,
+.lite *::before,
+.lite *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
+  box-shadow: none !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.lite :focus-visible {
+  outline: 2px solid currentColor !important;
+  outline-offset: 2px !important;
+}
+
+.lite .topbar {
+  background: #101d30 !important;
+}
+
+.lite .scene-controls-toggle,
+.lite .scene-controls-panel,
+.lite .scene-key,
+.lite .pwa-install-notice {
+  background: #111827 !important;
+}
+
+.lite .einstein-image {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
   }
 }
