@@ -34,7 +34,6 @@ export default defineConfig({
           ],
           gsap: ['gsap'],
           katex: ['katex'],
-          'chart-js': ['chart.js'],
         },
       },
     },

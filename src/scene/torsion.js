@@ -206,8 +206,8 @@ export function createTorsionPendulum(xStage = -1.9) {
 
   function update(dt, flags) {
     if (flags.play) time += dt;
-    const values = stats();
     if (flags.render === false) return;
+    const values = stats();
     const span = rodLength();
     const supportHalfWidth = Math.max(1.12, span / 2 + 0.38);
     beam.scale.x = supportHalfWidth / 1.3;
