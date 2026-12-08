@@ -1441,37 +1441,24 @@ function setupSymbolCarousels(root) {
     const searchResults = searchSection?.querySelector('.law-search-results');
     const searchClear = searchSection?.querySelector('[data-law-search-clear]');
     const allLawsToggle = searchSection?.querySelector('[data-law-visibility-all]');
-    const equationSelector = [
-      '.symbol-card-equation .katex',
-      '.inertia-decomposition-total',
-      '.inertia-decomposition-formula',
-      '.inertia-decomposition-branch-law',
-      '.inertia-law-equation',
-      '.torsion-inertia-equation',
-      '.compound-inertia-tree [data-katex]',
-    ].join(',');
-    const getCardEquationElements = (card) => [...card.querySelectorAll(equationSelector)];
-    const cardsWithEquations = cards.filter((card) => getCardEquationElements(card).length > 0);
-    const cardEquationsAreHidden = (card) => {
-      const equationElements = getCardEquationElements(card);
-      return equationElements.length > 0
-        && equationElements.every((element) => element.classList.contains('law-equation-hidden'));
-    };
+    const getCardLaws = (card) => card.querySelector('.symbol-card-laws');
+    const cardsWithLaws = cards.filter((card) => getCardLaws(card)?.children.length > 0);
+    const cardLawsAreHidden = (card) => getCardLaws(card)?.classList.contains('laws-hidden') ?? false;
     const updateAllEquationsToggle = () => {
       if (!allLawsToggle) return;
-      const allHidden = cardsWithEquations.length > 0
-        && cardsWithEquations.every(cardEquationsAreHidden);
+      const allHidden = cardsWithLaws.length > 0
+        && cardsWithLaws.every(cardLawsAreHidden);
       const label = `${allHidden ? 'إظهار' : 'إخفاء'} القوانين والوحدات في جميع البطاقات`;
       allLawsToggle.setAttribute('aria-pressed', String(allHidden));
       allLawsToggle.setAttribute('aria-label', label);
       allLawsToggle.title = label;
       allLawsToggle.innerHTML = iconSvg(allHidden ? 'eyeOff' : 'eye');
     };
-    const setCardEquationsHidden = (card, hidden) => {
-      const equationElements = getCardEquationElements(card);
+    const setCardLawsHidden = (card, hidden) => {
+      const laws = getCardLaws(card);
       const toggle = card.querySelector('[data-card-laws-toggle]');
-      if (!equationElements.length || !toggle) return;
-      equationElements.forEach((element) => element.classList.toggle('law-equation-hidden', hidden));
+      if (!laws || !laws.children.length || !toggle) return;
+      laws.classList.toggle('laws-hidden', hidden);
       card.querySelector('.symbol-card-unit')?.classList.toggle('unit-hidden', hidden);
       const label = `${hidden ? 'إظهار' : 'إخفاء'} قوانين ووحدة ${card.getAttribute('aria-label')?.split(':')[0] ?? ''}`;
       toggle.setAttribute('aria-pressed', String(hidden));
@@ -1485,15 +1472,15 @@ function setupSymbolCarousels(root) {
       if (!toggle) return;
       toggle.addEventListener('click', (event) => {
         event.stopPropagation();
-        setCardEquationsHidden(card, !cardEquationsAreHidden(card));
+        setCardLawsHidden(card, !cardLawsAreHidden(card));
         updateAllEquationsToggle();
       });
     });
 
     allLawsToggle?.addEventListener('click', () => {
-      const allHidden = cardsWithEquations.length > 0
-        && cardsWithEquations.every(cardEquationsAreHidden);
-      cardsWithEquations.forEach((card) => setCardEquationsHidden(card, !allHidden));
+      const allHidden = cardsWithLaws.length > 0
+        && cardsWithLaws.every(cardLawsAreHidden);
+      cardsWithLaws.forEach((card) => setCardLawsHidden(card, !allHidden));
       updateAllEquationsToggle();
     });
     updateAllEquationsToggle();

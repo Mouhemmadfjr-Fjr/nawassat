@@ -4706,7 +4706,7 @@ body.spring-fresnel-mode #scene-wrap {
   gap: 9px;
 }
 .symbol-card-laws.laws-hidden {
-  display: grid;
+  display: none;
 }
 .law-equation-hidden {
   visibility: hidden !important;
