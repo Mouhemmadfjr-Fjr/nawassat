@@ -29,6 +29,7 @@ import {
 import { gsap } from 'gsap';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { ACCESS_CODE_COUNT, createLocalAccessManager } from './access-codes.js';
 
 const equationResizeObservers = new WeakMap();
 const equationVisibilityObservers = new WeakMap();
@@ -660,6 +661,7 @@ const modeTitles = {
   simple: 'النواس الثقلي البسيط',
   compound: 'النواس الثقلي المركب',
 };
+const paidModes = new Set(['simple', 'compound']);
 const torsionMotionCases = [
   {
     id: 'bare-rod',
@@ -1190,8 +1192,8 @@ const symbolDisplayLatex = {
   'ℓ': '\\ell',
 };
 
-function renderSymbolGuide(mode) {
-  const modes = mode === 'all' ? Object.keys(symbolGuide) : [mode];
+function renderSymbolGuide(mode, visibleModes = Object.keys(symbolGuide)) {
+  const modes = mode === 'all' ? visibleModes : [mode];
   return modes.map((key) => `
     <section class="symbol-guide-section">
       <header class="symbol-guide-heading">
@@ -2022,6 +2024,7 @@ const editableSymbolKeys = {
 export function createUI(pendulums, actions) {
   const app = document.querySelector('#app');
   if (!app) throw new Error('The application root element #app is missing.');
+  const accessManager = createLocalAccessManager();
 
   app.innerHTML = `
     <div class="app-shell">
@@ -2038,8 +2041,8 @@ export function createUI(pendulums, actions) {
           <button class="nav-tab rail-tab" data-mode="all" type="button"><span class="rail-icon">${iconSvg('grid')}</span><span>عرض النواسات الأربعة</span></button>
           <button class="nav-tab rail-tab" data-mode="spring" type="button"><span class="rail-icon">${iconSvg('spring')}</span><span>النواس المرن</span></button>
           <button class="nav-tab rail-tab" data-mode="torsion" type="button"><span class="rail-icon">${iconSvg('orbit')}</span><span>نواس الفتل</span></button>
-          <button class="nav-tab rail-tab" data-mode="simple" type="button"><span class="rail-icon">${iconSvg('pendulum')}</span><span>النواس البسيط</span></button>
-          <button class="nav-tab rail-tab" data-mode="compound" type="button"><span class="rail-icon">${iconSvg('node')}</span><span>النواس المركب</span></button>
+          <button class="nav-tab rail-tab" data-mode="simple" data-paid-mode="simple" type="button" aria-label="النواس البسيط، يتطلب رمز فتح"><span class="rail-icon">${iconSvg('pendulum')}</span><span>النواس البسيط</span><small class="rail-lock-badge" data-paid-badge>يتطلب رمز</small></button>
+          <button class="nav-tab rail-tab" data-mode="compound" data-paid-mode="compound" type="button" aria-label="النواس المركب، يتطلب رمز فتح"><span class="rail-icon">${iconSvg('node')}</span><span>النواس المركب</span><small class="rail-lock-badge" data-paid-badge>يتطلب رمز</small></button>
         </nav>
         <p class="rail-hint" aria-label="اضغط مفتاح Escape للإغلاق، أو اختر مشهداً للمتابعة">
           <kbd>Esc</kbd><span>للإغلاق، أو اختر مشهداً للمتابعة</span>
@@ -2097,6 +2100,10 @@ export function createUI(pendulums, actions) {
             <div class="scene-header-title">
               <h3>مشهد النواس ثلاثي الأبعاد</h3>
               <span class="pill">محاكاة حية 3D</span>
+              <span class="paid-scenes-note" id="paid-scenes-note" hidden>
+                النواس البسيط والمركب يحتاجان رمز فتح.
+                <button type="button" data-open-access>إدخال الرمز</button>
+              </span>
             </div>
             <div class="scene-header-actions" role="toolbar" aria-label="تحكم المشهد">
               <button class="scene-header-action" id="scene-sidebar-toggle" type="button"
@@ -2118,6 +2125,11 @@ export function createUI(pendulums, actions) {
                 aria-pressed="true" title="إيقاف الوضع الواقعي" aria-label="إيقاف الوضع الواقعي">
                 ${iconSvg('realism')}
                 <span>واقع</span>
+              </button>
+              <button class="scene-header-action access-status-button" id="access-status-open" type="button"
+                title="حالة رموز الفتح" aria-label="حالة رموز الفتح">
+                ${iconSvg('eye')}
+                <span>حالة الرموز</span>
               </button>
             </div>
           </div>
@@ -2369,7 +2381,162 @@ export function createUI(pendulums, actions) {
           <div id="compound-qa-multiple-choice-sections"></div>
         </section>
       </div>
+      <dialog class="access-code-dialog" id="access-code-dialog" aria-labelledby="access-code-title">
+        <form class="access-code-form" id="access-code-form">
+          <button class="access-code-close" type="button" data-access-close aria-label="إغلاق">×</button>
+          <span class="access-code-kicker">إدارة الوصول</span>
+          <h2 id="access-code-title">إدارة رموز الفتح</h2>
+          <section class="access-code-entry" id="access-code-entry">
+            <p>الرمز الصحيح يفتح النواسين البسيط والمركب معًا على هذا المتصفح.</p>
+            <label for="access-code-input">رمز الفتح</label>
+            <input id="access-code-input" name="accessCode" type="text" autocomplete="one-time-code"
+              autocapitalize="characters" spellcheck="false" placeholder="N4-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required>
+            <output class="access-code-status" id="access-code-status" aria-live="polite"></output>
+            <div class="access-code-actions">
+              <button class="access-code-submit" id="access-code-submit" type="submit">تحقق وافتح المشهدين</button>
+              <button class="access-code-cancel" type="button" data-access-close>إلغاء</button>
+            </div>
+          </section>
+          <details class="access-usage-details" id="access-usage-details">
+            <summary>حالة الرموز على هذا الجهاز (0/${ACCESS_CODE_COUNT})</summary>
+            <p>هذه الإحصاءات محلية لهذا المتصفح فقط، ولا تُزامن بين المستخدمين أو الأجهزة.</p>
+            <div class="access-usage-report" id="access-usage-report"></div>
+          </details>
+          <p class="access-code-warning">
+            قفل محلي تجريبي: يمكن تجاوزه أو إعادة استخدام الرمز من جهاز آخر أو بعد مسح بيانات المتصفح.
+            لا يُعد إثباتًا للدفع ولا يمنع الاحتيال.
+          </p>
+        </form>
+      </dialog>
     </div>`;
+
+  let accessUnlocked = false;
+  try {
+    accessUnlocked = accessManager.isUnlocked();
+  } catch (error) {
+    console.error('تعذر استعادة فتح المشاهد من التخزين المحلي.', error);
+  }
+  let pendingPaidMode = null;
+  const accessDialog = app.querySelector('#access-code-dialog');
+  const accessForm = app.querySelector('#access-code-form');
+  const accessInput = app.querySelector('#access-code-input');
+  const accessStatus = app.querySelector('#access-code-status');
+  const accessSubmit = app.querySelector('#access-code-submit');
+  const accessEntry = app.querySelector('#access-code-entry');
+  const usageDetails = app.querySelector('#access-usage-details');
+  const usageReport = app.querySelector('#access-usage-report');
+  const visibleModesFor = (mode) => {
+    if (mode !== 'all') return [mode];
+    return Object.keys(pendulums).filter((key) => accessUnlocked || !paidModes.has(key));
+  };
+  const updatePaidBadges = () => {
+    app.querySelectorAll('[data-paid-badge]').forEach((badge) => {
+      badge.hidden = accessUnlocked;
+    });
+    app.querySelectorAll('[data-paid-mode]').forEach((button) => {
+      button.setAttribute('aria-label', accessUnlocked
+        ? modeTitles[button.dataset.paidMode]
+        : `${modeTitles[button.dataset.paidMode]}، يتطلب رمز فتح`);
+    });
+    let usedCount = 0;
+    try {
+      usedCount = accessManager.getUsage().filter(({ usageCount }) => usageCount).length;
+    } catch (error) {
+      console.error('تعذر قراءة إحصاءات الرموز على هذا الجهاز.', error);
+    }
+    app.querySelector('#access-usage-details summary').textContent =
+      `حالة الرموز على هذا الجهاز (${usedCount}/${ACCESS_CODE_COUNT})`;
+  };
+  const openAccessDialog = (mode) => {
+    pendingPaidMode = mode;
+    accessStatus.textContent = '';
+    accessStatus.dataset.state = '';
+    accessInput.value = '';
+    accessEntry.hidden = accessUnlocked;
+    usageDetails.open = accessUnlocked;
+    accessDialog.showModal();
+    if (accessUnlocked) renderUsageReport();
+    else accessInput.focus();
+  };
+  const renderUsageReport = () => {
+    try {
+      const table = document.createElement('table');
+      table.innerHTML = '<thead><tr><th>الرمز</th><th>مرات الاستخدام</th><th>الحالة</th><th>وقت الاستخدام على هذا الجهاز</th></tr></thead>';
+      const body = document.createElement('tbody');
+      accessManager.getUsage().forEach(({ id, usageCount, usedAt }) => {
+        const row = document.createElement('tr');
+        const idCell = document.createElement('th');
+        idCell.scope = 'row';
+        idCell.textContent = String(id).padStart(2, '0');
+        const countCell = document.createElement('td');
+        countCell.textContent = String(usageCount);
+        const statusCell = document.createElement('td');
+        statusCell.textContent = usageCount ? 'مستخدم' : 'غير مستخدم';
+        const dateCell = document.createElement('td');
+        dateCell.textContent = usedAt
+          ? new Intl.DateTimeFormat('ar', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(usedAt))
+          : '—';
+        row.append(idCell, countCell, statusCell, dateCell);
+        body.append(row);
+      });
+      table.append(body);
+      usageReport.replaceChildren(table);
+    } catch (error) {
+      console.error('تعذر عرض إحصاءات الرموز على هذا الجهاز.', error);
+      usageReport.textContent = 'تعذر قراءة الإحصاءات من التخزين المحلي لهذا المتصفح.';
+    }
+  };
+  app.querySelectorAll('[data-access-close]').forEach((button) => {
+    button.addEventListener('click', () => accessDialog.close());
+  });
+  accessDialog.addEventListener('click', (event) => {
+    if (event.target === accessDialog) accessDialog.close();
+  });
+  usageDetails.addEventListener('toggle', () => {
+    if (usageDetails.open) renderUsageReport();
+  });
+  app.querySelectorAll('[data-open-access]').forEach((button) => {
+    button.addEventListener('click', () => openAccessDialog('simple'));
+  });
+  app.querySelector('#access-status-open').addEventListener('click', () => openAccessDialog(null));
+  accessForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (accessSubmit.disabled) return;
+    accessSubmit.disabled = true;
+    accessStatus.textContent = 'جارٍ التحقق من الرمز...';
+    accessStatus.dataset.state = 'pending';
+    try {
+      const result = await accessManager.redeem(accessInput.value);
+      if (result.status === 'unlocked' || result.status === 'already-unlocked') {
+        accessUnlocked = true;
+        updatePaidBadges();
+        if (pendingPaidMode) {
+          accessDialog.close();
+          setMode(pendingPaidMode);
+        } else {
+          accessStatus.textContent = 'تم فتح المشهدين على هذا الجهاز.';
+          accessStatus.dataset.state = 'success';
+          accessEntry.hidden = true;
+          usageDetails.open = true;
+          renderUsageReport();
+        }
+        return;
+      }
+      accessStatus.textContent = result.status === 'already-used'
+        ? 'استُخدم هذا الرمز سابقًا على هذا الجهاز.'
+        : 'الرمز غير صحيح أو غير موجود ضمن الرموز المولّدة.';
+      accessStatus.dataset.state = 'error';
+    } catch (error) {
+      console.error('تعذر التحقق من رمز فتح المشاهد.', error);
+      accessStatus.textContent = error.message || 'تعذر التحقق من الرمز.';
+      accessStatus.dataset.state = 'error';
+    } finally {
+      accessSubmit.disabled = false;
+      if (usageDetails.open) renderUsageReport();
+      updatePaidBadges();
+    }
+  });
+  updatePaidBadges();
 
   const einsteinVisual = app.querySelector('.einstein-visual');
   let einsteinIsVisible = false;
@@ -3339,7 +3506,7 @@ export function createUI(pendulums, actions) {
     });
   }
 
-  function renderSceneSymbols(mode) {
+  function renderSceneSymbols(mode, visibleModes = mode === 'all' ? Object.keys(symbolGuide) : [mode]) {
     const destroyTool = (property) => {
       sceneSymbolList[property]?.destroy();
       sceneSymbolList[property] = null;
@@ -3362,7 +3529,7 @@ export function createUI(pendulums, actions) {
     }
     destroyTool('_displacementTool');
     destroyTool('_torsionTool');
-    const modes = mode === 'all' ? Object.keys(symbolGuide) : [mode];
+    const modes = mode === 'all' ? visibleModes : [mode];
     sceneSymbolList.innerHTML = modes.map((key) => {
       const editable = editableSymbolKeys[key];
       return `
@@ -3848,7 +4015,7 @@ export function createUI(pendulums, actions) {
   function refreshValues() {
     refreshSpringInitial();
     refreshSpringTimeline();
-    const visibleModes = state.activeMode === 'all' ? Object.keys(pendulums) : [state.activeMode];
+    const visibleModes = visibleModesFor(state.activeMode);
     refreshSceneSymbols(visibleModes);
     if (state.activeMode === 'torsion') sceneSymbolList._torsionTool?.refresh();
     app.querySelectorAll('.energy-row').forEach((row) => row.classList.toggle('energy-hidden', !state.showEnergy));
@@ -3905,6 +4072,11 @@ export function createUI(pendulums, actions) {
 
   function setMode(mode) {
     if (mode !== 'all' && !pendulums[mode]) throw new Error(`Unknown pendulum mode: ${mode}`);
+    if (paidModes.has(mode) && !accessUnlocked) {
+      openAccessDialog(mode);
+      return;
+    }
+    const visibleModes = visibleModesFor(mode);
     stopWalkMode();
     if (mode !== 'torsion') {
       setTorsionCasesMenuOpen(false);
@@ -3938,9 +4110,9 @@ export function createUI(pendulums, actions) {
     compoundQaTheoryPanel.hidden = !showCompoundQuestions;
     compoundQaProblemsPanel.hidden = !showCompoundQuestions;
     compoundQaMultipleChoicePanel.hidden = !showCompoundQuestions;
-    renderSceneSymbols(mode);
+    renderSceneSymbols(mode, visibleModes);
     const symbolGuideRoot = app.querySelector('#symbol-guide-content');
-    symbolGuideRoot.innerHTML = renderSymbolGuide(mode);
+    symbolGuideRoot.innerHTML = renderSymbolGuide(mode, visibleModes);
     renderEquations(symbolGuideRoot);
     scheduleSymbolCarouselSetup(symbolGuideRoot);
     app.querySelector('.scene-key-label').textContent = mode === 'all'
@@ -3952,11 +4124,10 @@ export function createUI(pendulums, actions) {
       button.setAttribute('aria-pressed', String(selected));
     });
     const lawDock = app.querySelector('#law-dock');
-    const visibleModes = mode === 'all' ? Object.keys(pendulums) : [mode];
     const visibleLaws = visibleModes
       .map((key) => lawElements.get(key))
       .filter((element) => element?.innerHTML.trim());
-    if (mode === 'all') visibleLaws.push(comparisonPanel);
+    if (mode === 'all' && accessUnlocked) visibleLaws.push(comparisonPanel);
     lawDock.replaceChildren(...visibleLaws);
     gsap.fromTo(lawDock,
       { opacity: 0, y: 10 },
@@ -3976,13 +4147,14 @@ export function createUI(pendulums, actions) {
     }
     compoundCasesToggle.hidden = mode !== 'compound';
     compoundCaseStatus.hidden = mode !== 'compound' || !selectedCompoundCase;
+    app.querySelector('#paid-scenes-note').hidden = mode !== 'all' || accessUnlocked;
     const walkToggle = app.querySelector('#scene-walk-toggle');
     walkToggle.disabled = mode === 'all';
     walkToggle.setAttribute('aria-label', mode === 'all'
       ? 'التجوّل متاح عند اختيار نواس واحد'
       : 'بدء أو إيقاف التجوّل داخل الغرفة');
     syncFresnelLayout();
-    actions.setMode(mode, { showFresnel: state.showFresnel });
+    actions.setMode(mode, { showFresnel: state.showFresnel, visibleModes });
     playCue(mode === 'all' ? 'main' : 'q');
     refreshValues();
   }

@@ -8441,6 +8441,183 @@ summary {
   animation: none !important;
 }
 
+.rail-tab[data-paid-mode] {
+  grid-template-rows: auto auto;
+}
+.rail-lock-badge {
+  grid-column: 2;
+  justify-self: start;
+  padding: 2px 7px;
+  border: 1px solid rgba(176, 112, 34, .25);
+  border-radius: 999px;
+  background: rgba(245, 158, 11, .1);
+  color: #88571f;
+  font-size: .65rem;
+  font-weight: 800;
+}
+.rail-lock-badge[hidden],
+.paid-scenes-note[hidden] {
+  display: none !important;
+}
+.paid-scenes-note {
+  color: #88571f;
+  font-size: .75rem;
+  font-weight: 800;
+}
+.paid-scenes-note button {
+  margin-inline-start: 5px;
+  padding: 4px 8px;
+  border: 1px solid rgba(176, 112, 34, .3);
+  border-radius: 7px;
+  background: rgba(245, 158, 11, .12);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.access-code-dialog {
+  width: min(460px, calc(100vw - 28px));
+  max-width: none;
+  max-height: min(88dvh, 760px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(23, 63, 53, .2);
+  border-radius: 18px;
+  background: #fffcf6;
+  color: #173f35;
+  box-shadow: 0 24px 80px rgba(17, 24, 20, .3);
+}
+.access-code-dialog::backdrop {
+  background: rgba(14, 25, 20, .62);
+  backdrop-filter: blur(4px);
+}
+.access-code-form {
+  position: relative;
+  display: grid;
+  max-height: min(88dvh, 760px);
+  gap: 12px;
+  padding: 26px;
+  overflow: auto;
+}
+.access-code-close {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 14px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(23, 63, 53, .08);
+  color: inherit;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+.access-code-kicker {
+  color: #8a642c;
+  font-size: .76rem;
+  font-weight: 900;
+}
+.access-code-form h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+.access-code-entry > p {
+  margin: 0;
+  line-height: 1.7;
+}
+.access-code-entry > label {
+  margin-block-start: 5px;
+  font-weight: 800;
+}
+.access-code-entry > input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid rgba(23, 63, 53, .25);
+  border-radius: 10px;
+  background: white;
+  color: #173f35;
+  direction: ltr;
+  font: 700 .9rem/1.5 ui-monospace, Consolas, monospace;
+}
+.access-code-status {
+  min-height: 1.5em;
+  color: #52645a;
+  font-size: .88rem;
+}
+.access-code-status[data-state="error"] {
+  color: #b42318;
+}
+.access-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.access-code-actions button {
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1px solid rgba(23, 63, 53, .2);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.access-code-submit {
+  flex: 1 1 210px;
+  background: #174e44;
+  color: white;
+}
+.access-code-submit:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+.access-code-cancel {
+  background: transparent;
+  color: inherit;
+}
+.access-usage-details {
+  padding-block-start: 10px;
+  border-block-start: 1px solid rgba(23, 63, 53, .13);
+}
+.access-usage-details summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+.access-usage-details > p,
+.access-code-warning {
+  color: #6f5d47;
+  font-size: .78rem;
+}
+.access-usage-report {
+  max-height: 240px;
+  overflow: auto;
+  border: 1px solid rgba(23, 63, 53, .14);
+  border-radius: 8px;
+}
+.access-usage-report table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .72rem;
+  text-align: start;
+}
+.access-usage-report th,
+.access-usage-report td {
+  padding: 6px;
+  border-block-end: 1px solid rgba(23, 63, 53, .1);
+}
+.access-usage-report thead {
+  position: sticky;
+  inset-block-start: 0;
+  background: #f3eee3;
+}
+.access-code-warning {
+  margin-block-start: 0 !important;
+  padding: 9px;
+  border-inline-start: 3px solid #d28a28;
+  border-radius: 6px;
+  background: rgba(210, 138, 40, .1);
+  line-height: 1.65;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

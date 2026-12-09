@@ -73,6 +73,7 @@ const allRoomCenters = { spring: -33, torsion: -11, simple: 11, compound: 33 };
 const PENDULUM_MOUNT_TOP = 4.78;
 
 let activeMode = 'spring';
+let activeVisibleModes = Object.keys(pendulums);
 let sceneWrap;
 let scene;
 let renderer;
@@ -118,7 +119,7 @@ function cameraFov() {
 
 function getCameraFit(mode) {
   const groups = mode === 'all'
-    ? Object.values(pendulums).map(({ group }) => group)
+    ? activeVisibleModes.map((key) => pendulums[key]?.group).filter(Boolean)
     : [pendulums[mode]?.group].filter(Boolean);
   const bounds = new THREE.Box3();
   groups.forEach((group) => {
@@ -225,7 +226,7 @@ function applyRoomOpening(mode) {
   if (!rooms || !scene) return;
   gameLevels.forEach((level) => {
     const key = level.pendulumId;
-    const shouldShow = mode === 'all' || mode === key;
+    const shouldShow = mode === 'all' ? activeVisibleModes.includes(key) : mode === key;
     let room = rooms[key];
     if (!room && shouldShow) ensureRoom(level);
     if (room) room.visible = shouldShow;
@@ -240,7 +241,9 @@ function ensureRoom(level) {
   const loading = createVoxelRoomAsync(roomLevel)
     .then((room) => {
       rooms[key] = room;
-      room.visible = activeMode === 'all' || activeMode === key;
+      room.visible = activeMode === 'all'
+        ? activeVisibleModes.includes(key)
+        : activeMode === key;
       scene.add(room);
       applySceneLayout(activeMode);
       if (walkMode && activeMode === key) enterWalkMode(room);
@@ -320,10 +323,13 @@ const ui = createUI(pendulums, {
     if (pad) pad.hidden = true;
     movementKeys.clear();
     activeMode = mode;
+    activeVisibleModes = mode === 'all'
+      ? options.visibleModes ?? Object.keys(pendulums)
+      : [mode];
     showFresnel = options.showFresnel ?? showFresnel;
     if (renderer) renderer.domElement.style.touchAction = 'none';
     Object.entries(pendulums).forEach(([key, pendulum]) => {
-      pendulum.group.visible = mode === 'all' || mode === key;
+      pendulum.group.visible = activeVisibleModes.includes(key);
     });
     applyRoomOpening(mode);
     applySceneLayout(mode);
@@ -855,7 +861,7 @@ const animationFlags = {
 function updateActivePendulums(step) {
   if (activeMode === 'all') {
     for (let index = 0; index < allPendulums.length; index += 1) {
-      allPendulums[index].update(step, animationFlags);
+      if (allPendulums[index].group.visible) allPendulums[index].update(step, animationFlags);
     }
   } else {
     pendulums[activeMode].update(step, animationFlags);
@@ -871,7 +877,7 @@ const modeLabels = {
 function updateSceneReadouts() {
   const container = document.querySelector('#scene-readouts');
   if (!container) return;
-  const modes = activeMode === 'all' ? Object.keys(pendulums) : [activeMode];
+  const modes = activeMode === 'all' ? activeVisibleModes : [activeMode];
   const cards = modes.map((mode) => {
     const pendulum = pendulums[mode];
     const stats = pendulum.stats();
@@ -946,7 +952,9 @@ function updateBobShadows() {
     const [key, object, room] = bobShadowSpecs[index];
     const shadow = bobShadows[key];
     if (!shadow) continue;
-    shadow.visible = activeMode === 'all' || activeMode === key;
+    shadow.visible = activeMode === 'all'
+      ? activeVisibleModes.includes(key)
+      : activeMode === key;
     if (!shadow.visible) continue;
     const roomData = rooms?.[room];
     const floorY = roomData?.userData.floorY ?? -2.18;
