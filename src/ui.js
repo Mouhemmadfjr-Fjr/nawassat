@@ -2048,17 +2048,6 @@ export function createUI(pendulums, actions) {
           <kbd>Esc</kbd><span>للإغلاق، أو اختر مشهداً للمتابعة</span>
         </p>
       </aside>
-      <section class="completion-status" aria-label="حالة إنجاز محتوى النواسات">
-        <div class="completion-status-item completion-status-complete">
-          <span class="completion-status-label">تمت المراجعة والإنجاز بنسبة 100%</span>
-          <strong>النواس المرن — النواس الفتل</strong>
-        </div>
-        <div class="completion-status-item completion-status-progress">
-          <span class="completion-status-label">العمل جاري — 50%</span>
-          <strong>النواس المركب — النواس البسيط</strong>
-          <small>المحتوى قد يحتوي أخطاء</small>
-        </div>
-      </section>
       <header class="topbar">
         <div class="brand">
           <img class="brand-mark" src="${import.meta.env.BASE_URL}elite-icon.svg" width="52" height="52" alt="" aria-hidden="true" />

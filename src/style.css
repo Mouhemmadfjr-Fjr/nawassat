@@ -53,55 +53,6 @@ button, input {
   box-shadow: 0 18px 36px -28px rgba(0, 0, 0, 0.28);
 }
 
-.completion-status {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 14px 28px -26px rgba(44, 35, 28, 0.35);
-}
-
-.completion-status-item {
-  min-width: 0;
-  display: grid;
-  align-content: center;
-  gap: 4px;
-  min-height: 82px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  line-height: 1.55;
-}
-
-.completion-status-item strong {
-  font-size: 0.94rem;
-}
-
-.completion-status-label {
-  font-size: 0.78rem;
-  font-weight: 900;
-}
-
-.completion-status-item small {
-  font-size: 0.76rem;
-  font-weight: 800;
-}
-
-.completion-status-complete {
-  border-color: #a7f3d0;
-  background: linear-gradient(135deg, #ecfdf5, #f0fdfa);
-  color: #047857;
-}
-
-.completion-status-progress {
-  border-color: #fde68a;
-  background: linear-gradient(135deg, #fffbeb, #fff7ed);
-  color: #9a3412;
-}
-
 .brand {
   display: flex;
   align-items: center;
@@ -372,13 +323,6 @@ button { touch-action: manipulation; }
 @media (max-width: 600px) {
   #app { padding: 12px; }
   .topbar, .hero { padding: 16px; }
-  .completion-status {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  .completion-status-item {
-    min-height: 74px;
-  }
   .topnav { width: 100%; }
   .nav-tab { flex: 1 1 auto; padding: 9px 10px; }
   #scene-wrap { height: 390px; }
