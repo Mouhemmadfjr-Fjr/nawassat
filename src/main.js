@@ -15,17 +15,25 @@ import { createContactShadow } from './scene/common.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createUI } from './ui.js';
 import { gameLevels } from './game/levels.js';
-import { createVoxelRoomAsync } from './game/voxel-room.js';
+import { createVoxelRoomAsync, disposeVoxelRoom } from './game/voxel-room.js';
 import { mountMobileControls } from './game/game-ui.js';
 import { gsap } from 'gsap';
 import { showPwaInstallNotice } from './pwa-install.js';
 import './style.css';
 
 const qualityOptions = {
-  high: { pixelRatio: 1.5, shadowMapSize: 1024 },
-  medium: { pixelRatio: 1.25, shadowMapSize: 512 },
+  high: { pixelRatio: 2, mobilePixelRatio: 1.2, shadowMapSize: 1024 },
+  medium: { pixelRatio: 1.25, mobilePixelRatio: 1, shadowMapSize: 512 },
   low: { pixelRatio: 1, shadowMapSize: 512 },
 };
+const isMobileViewport = () => navigator.maxTouchPoints > 0
+  || window.matchMedia('(max-width: 600px)').matches;
+const pixelRatioForQuality = (quality) => Math.min(
+  2,
+  isMobileViewport()
+    ? qualityOptions[quality].mobilePixelRatio ?? qualityOptions[quality].pixelRatio
+    : qualityOptions[quality].pixelRatio,
+);
 const hasLowResources = (navigator.hardwareConcurrency || 8) <= 4
   || (navigator.deviceMemory || 8) <= 4
   || Boolean(navigator.connection?.saveData)
@@ -168,6 +176,7 @@ function tweenCamera(position, target, duration = 0.6) {
     z: position.z,
     duration,
     ease: 'power2.out',
+    onUpdate: requestSceneRender,
   });
   gsap.to(orbitControls.target, {
     x: target.x,
@@ -175,6 +184,7 @@ function tweenCamera(position, target, duration = 0.6) {
     z: target.z,
     duration,
     ease: 'power2.out',
+    onUpdate: requestSceneRender,
   });
 }
 
@@ -227,10 +237,24 @@ function applyRoomOpening(mode) {
   gameLevels.forEach((level) => {
     const key = level.pendulumId;
     const shouldShow = mode === 'all' ? activeVisibleModes.includes(key) : mode === key;
-    let room = rooms[key];
-    if (!room && shouldShow) ensureRoom(level);
-    if (room) room.visible = shouldShow;
+    const room = rooms[key];
+    if (!shouldShow) {
+      if (room) {
+        scene.remove(room);
+        disposeVoxelRoom(room);
+        delete rooms[key];
+      }
+      return;
+    }
+    if (room) room.visible = true;
+    else ensureRoom(level);
   });
+}
+
+function roomIsNeeded(key) {
+  return activeMode === 'all'
+    ? activeVisibleModes.includes(key)
+    : activeMode === key;
 }
 
 function ensureRoom(level) {
@@ -240,10 +264,12 @@ function ensureRoom(level) {
   roomLevels[key] = roomLevel;
   const loading = createVoxelRoomAsync(roomLevel)
     .then((room) => {
+      if (!roomIsNeeded(key)) {
+        disposeVoxelRoom(room);
+        return null;
+      }
       rooms[key] = room;
-      room.visible = activeMode === 'all'
-        ? activeVisibleModes.includes(key)
-        : activeMode === key;
+      room.visible = true;
       scene.add(room);
       applySceneLayout(activeMode);
       if (walkMode && activeMode === key) enterWalkMode(room);
@@ -254,38 +280,12 @@ function ensureRoom(level) {
         room.visible = wasVisible;
         compilation.catch((error) => console.error(`تعذر تجهيز مظللات غرفة ${key}.`, error));
       }
-      if (gameLevels.some((candidate) => !rooms[candidate.pendulumId])) {
-        window.setTimeout(scheduleRoomPreload, 100);
-      }
+      requestSceneRender();
       return room;
     })
     .finally(() => roomLoads.delete(key));
   roomLoads.set(key, loading);
   loading.catch((error) => console.error(`تعذر تحميل غرفة ${key}.`, error));
-}
-
-function preloadNextRoom() {
-  const level = gameLevels.find((candidate) => (
-    !rooms[candidate.pendulumId] && !roomLoads.has(candidate.pendulumId)
-  ));
-  if (!level) return;
-  if (document.hidden || !sceneVisible) {
-    window.setTimeout(scheduleRoomPreload, 1000);
-    return;
-  }
-  ensureRoom(level);
-}
-
-function scheduleRoomPreload() {
-  if (document.hidden || !sceneVisible) {
-    window.setTimeout(scheduleRoomPreload, 1000);
-    return;
-  }
-  if (typeof window.requestIdleCallback === 'function') {
-    window.requestIdleCallback(preloadNextRoom, { timeout: 2000 });
-  } else {
-    window.setTimeout(preloadNextRoom, 700);
-  }
 }
 
 function applySceneLayout(mode) {
@@ -397,7 +397,7 @@ renderer = new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(Math.min(
   window.devicePixelRatio || 1,
-  qualityOptions[qualityLevel].pixelRatio,
+  pixelRatioForQuality(qualityLevel),
 ));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.setSize(sceneWrap.clientWidth, sceneWrap.clientHeight);
@@ -508,7 +508,7 @@ let interactionEndTimeout = 0;
 let pixelRatioAnimation = 0;
 
 function resizeRendererForPixelRatio(pixelRatio) {
-  const nextPixelRatio = Math.min(window.devicePixelRatio || 1, pixelRatio);
+  const nextPixelRatio = Math.min(window.devicePixelRatio || 1, pixelRatio, 2);
   if (Math.abs(renderer.getPixelRatio() - nextPixelRatio) < 0.01) return;
   renderer.setPixelRatio(nextPixelRatio);
   const width = sceneWrap.clientWidth;
@@ -520,7 +520,7 @@ function resizeRendererForPixelRatio(pixelRatio) {
 }
 
 function targetPixelRatio(duringInteraction = interactionActive) {
-  const baseRatio = Math.min(window.devicePixelRatio || 1, qualityOptions[qualityLevel].pixelRatio);
+  const baseRatio = Math.min(window.devicePixelRatio || 1, pixelRatioForQuality(qualityLevel));
   return duringInteraction ? Math.max(0.75, baseRatio * 0.75) : baseRatio;
 }
 
@@ -538,6 +538,7 @@ function animatePixelRatio(target, duration = 140) {
     const progress = step / steps;
     const eased = 1 - (1 - progress) ** 3;
     resizeRendererForPixelRatio(start + (target - start) * eased);
+    requestSceneRender();
     if (step < steps) pixelRatioAnimation = window.setTimeout(update, duration / steps);
     else pixelRatioAnimation = 0;
   };
@@ -550,6 +551,7 @@ function beginCameraInteraction() {
   window.clearTimeout(pixelRatioAnimation);
   pixelRatioAnimation = 0;
   resizeRendererForPixelRatio(targetPixelRatio(true));
+  requestSceneRender();
 }
 
 function endCameraInteraction() {
@@ -1079,10 +1081,14 @@ function updateAutomaticQuality(timestamp) {
   highFpsWindows = 0;
 }
 
+function requestSceneRender() {
+  if (!pageVisible || !sceneVisible || animationFrameId) return;
+  animationFrameId = window.requestAnimationFrame(animate);
+}
+
 function animate(timestamp) {
   animationFrameId = 0;
   if (!pageVisible || !sceneVisible) return;
-  animationFrameId = window.requestAnimationFrame(animate);
   updateAutomaticQuality(timestamp);
   const frameDelta = Math.min(clock.getDelta(), 0.05);
   const dt = Math.min(frameDelta * (ui.state.playbackSpeed ?? 1), 0.05);
@@ -1128,28 +1134,32 @@ function animate(timestamp) {
     readoutElapsed = 0;
     updateSceneReadouts();
   }
-  orbitControls.update();
+  const controlsChanged = orbitControls.update();
   constrainCameraToRoom(dt);
   if (realismEnabled && qualityLevel !== 'low' && effectComposer) {
     effectComposer.render();
   } else {
     renderer.render(scene, camera);
   }
+  if (ui.state.play || (walkMode && movementKeys.size > 0) || controlsChanged) {
+    requestSceneRender();
+  }
 }
 
 function syncAnimationLoop() {
-  const shouldAnimate = pageVisible && sceneVisible;
-  if (!shouldAnimate && animationFrameId) {
-    window.cancelAnimationFrame(animationFrameId);
-    animationFrameId = 0;
+  if (!pageVisible || !sceneVisible) {
+    if (animationFrameId) {
+      window.cancelAnimationFrame(animationFrameId);
+      animationFrameId = 0;
+    }
     clock.stop();
     frameRateStart = 0;
     frameRateCount = 0;
     physicsAccumulator = 0;
-  } else if (shouldAnimate && !animationFrameId) {
-    clock.start();
-    animationFrameId = window.requestAnimationFrame(animate);
+    return;
   }
+  if (!clock.running) clock.start();
+  requestSceneRender();
 }
 
 if (typeof IntersectionObserver !== 'undefined') {
@@ -1159,6 +1169,11 @@ if (typeof IntersectionObserver !== 'undefined') {
   });
   sceneVisibilityObserver.observe(sceneWrap);
 }
+
+orbitControls.addEventListener('change', requestSceneRender);
+document.addEventListener('input', requestSceneRender, true);
+document.addEventListener('change', requestSceneRender, true);
+document.addEventListener('click', requestSceneRender, true);
 
 document.addEventListener('visibilitychange', () => {
   pageVisible = !document.hidden;
@@ -1179,14 +1194,19 @@ window.addEventListener('keydown', (event) => {
     || event.target instanceof HTMLTextAreaElement
     || event.target instanceof HTMLSelectElement) return;
   movementKeys.add(key);
+  requestSceneRender();
   event.preventDefault();
 });
 window.addEventListener('keyup', (event) => {
   const key = event.key.toLowerCase();
   if (!['w', 'a', 's', 'd'].includes(key)) return;
   movementKeys.delete(key);
+  requestSceneRender();
 });
-window.addEventListener('blur', () => movementKeys.clear());
+window.addEventListener('blur', () => {
+  movementKeys.clear();
+  requestSceneRender();
+});
 
 function resize() {
   const width = sceneWrap.clientWidth;
@@ -1196,11 +1216,13 @@ function resize() {
   camera.updateProjectionMatrix();
   renderer.setSize(width, height);
   if (effectComposer) effectComposer.setSize(width, height);
+  animatePixelRatio(targetPixelRatio(), 180);
   if (!walkMode) {
     applyRoomOpening(activeMode);
     applySceneLayout(activeMode);
     frontView(activeMode, ui.state.showFresnel);
   }
+  requestSceneRender();
 }
 
 let resizeFrame = 0;
@@ -1235,4 +1257,3 @@ document.addEventListener('input', (event) => {
 });
 frontView(activeMode);
 syncAnimationLoop();
-scheduleRoomPreload();
