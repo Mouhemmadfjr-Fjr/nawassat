@@ -19,8 +19,10 @@ import { createVoxelRoomAsync, disposeVoxelRoom } from './game/voxel-room.js';
 import { mountMobileControls } from './game/game-ui.js';
 import { gsap } from 'gsap';
 import { showPwaInstallNotice } from './pwa-install.js';
+import { readSessionPreferences } from './session-preferences.js';
 import './style.css';
 
+const sessionPreferences = readSessionPreferences();
 const qualityOptions = {
   high: { pixelRatio: 2, mobilePixelRatio: 1.2, shadowMapSize: 1024 },
   medium: { pixelRatio: 1.25, mobilePixelRatio: 1, shadowMapSize: 512 },
@@ -383,7 +385,7 @@ const ui = createUI(pendulums, {
     camera.updateProjectionMatrix();
     orbitControls.update();
   },
-});
+}, sessionPreferences);
 sceneWrap = document.querySelector('#scene-wrap');
 if (!sceneWrap) throw new Error('The scene container #scene-wrap is missing.');
 mountMobileControls(sceneWrap, movementKeys);

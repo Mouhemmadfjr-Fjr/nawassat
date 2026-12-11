@@ -30,6 +30,7 @@ import { gsap } from 'gsap';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { ACCESS_CODE_COUNT, createLocalAccessManager } from './access-codes.js';
+import { saveSessionPreferences } from './session-preferences.js';
 
 const equationResizeObservers = new WeakMap();
 const equationVisibilityObservers = new WeakMap();
@@ -2021,7 +2022,7 @@ const editableSymbolKeys = {
   compound: { M: 'M', l: 'ℓ', f: 'f', mp: 'm′', r1: 'r′', mp2: 'm″', r2: 'r″', thetaMax: 'θₘₐₓ' },
 };
 
-export function createUI(pendulums, actions) {
+export function createUI(pendulums, actions, preferences = null) {
   const app = document.querySelector('#app');
   if (!app) throw new Error('The application root element #app is missing.');
   const accessManager = createLocalAccessManager();
@@ -2143,6 +2144,7 @@ export function createUI(pendulums, actions) {
                   <li><span class="legend-swatch legend-shadow"></span>الظل: موضع إسقاط الجسم على الأرض</li>
                   <li><span class="legend-swatch legend-label"></span>العلامات: أسماء وعناصر توضيحية قابلة للإظهار</li>
                 </ul>
+                <button class="onboarding-reopen" id="onboarding-open" type="button">إعادة عرض دليل البداية</button>
               </aside>
               <p class="scene-drag-hint" id="scene-drag-hint" role="status">
                 اسحب لتدوير المشهد. اسحب الجسم أو الساق نفسها لتغيير وضع البداية، ثم أفلت لبدء الحركة.
@@ -2397,6 +2399,20 @@ export function createUI(pendulums, actions) {
           </p>
         </form>
       </dialog>
+      <dialog class="onboarding-dialog" id="onboarding-dialog" aria-labelledby="onboarding-title" aria-describedby="onboarding-copy">
+        <div class="onboarding-content">
+          <header class="onboarding-header">
+            <p class="onboarding-step" aria-live="polite">الخطوة <span id="onboarding-step-count">1</span> من 3</p>
+            <button type="button" class="onboarding-skip" id="onboarding-skip">تخطي الدليل</button>
+          </header>
+          <h2 id="onboarding-title"></h2>
+          <p id="onboarding-copy"></p>
+          <div class="onboarding-actions">
+            <button type="button" id="onboarding-previous">السابق</button>
+            <button type="button" id="onboarding-next">التالي</button>
+          </div>
+        </div>
+      </dialog>
     </div>`;
 
   let accessUnlocked = false;
@@ -2414,6 +2430,69 @@ export function createUI(pendulums, actions) {
   const accessEntry = app.querySelector('#access-code-entry');
   const usageDetails = app.querySelector('#access-usage-details');
   const usageReport = app.querySelector('#access-usage-report');
+  const onboardingDialog = app.querySelector('#onboarding-dialog');
+  const onboardingSteps = [
+    {
+      title: 'اختر النواس الذي تريد استكشافه',
+      copy: 'استخدم قائمة المشاهد لاختيار نواس واحد، أو اعرض النواسات المتاحة معًا للمقارنة.',
+    },
+    {
+      title: 'حرّك المشهد وقرّبه',
+      copy: 'اسحب لتدوير الكاميرا، واستخدم عجلة الفأرة أو إيماءة القرص للتكبير والتصغير.',
+    },
+    {
+      title: 'تحكّم بالحركة وغيّر المعاملات',
+      copy: 'أوقف الحركة أو أعدها، اختر سرعة مناسبة، ثم عدّل المعاملات لملاحظة أثرها في القياسات.',
+    },
+  ];
+  let onboardingIndex = 0;
+  const renderOnboardingStep = () => {
+    const step = onboardingSteps[onboardingIndex];
+    onboardingDialog.querySelector('#onboarding-step-count').textContent = String(onboardingIndex + 1);
+    onboardingDialog.querySelector('#onboarding-title').textContent = step.title;
+    onboardingDialog.querySelector('#onboarding-copy').textContent = step.copy;
+    onboardingDialog.querySelector('#onboarding-previous').disabled = onboardingIndex === 0;
+    onboardingDialog.querySelector('#onboarding-next').textContent = onboardingIndex === onboardingSteps.length - 1
+      ? 'ابدأ التجربة'
+      : 'التالي';
+  };
+  const finishOnboarding = () => {
+    if (onboardingDialog.open) onboardingDialog.close();
+    try {
+      window.localStorage.setItem('pendulum-onboarding-v1', 'complete');
+    } catch (error) {
+      console.error('تعذر حفظ حالة دليل البداية.', error);
+    }
+  };
+  const openOnboarding = () => {
+    onboardingIndex = 0;
+    renderOnboardingStep();
+    if (!onboardingDialog.open) onboardingDialog.showModal();
+  };
+  onboardingDialog.querySelector('#onboarding-previous').addEventListener('click', () => {
+    onboardingIndex = Math.max(0, onboardingIndex - 1);
+    renderOnboardingStep();
+  });
+  onboardingDialog.querySelector('#onboarding-next').addEventListener('click', () => {
+    if (onboardingIndex === onboardingSteps.length - 1) {
+      finishOnboarding();
+      return;
+    }
+    onboardingIndex += 1;
+    renderOnboardingStep();
+  });
+  onboardingDialog.querySelector('#onboarding-skip').addEventListener('click', finishOnboarding);
+  onboardingDialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    finishOnboarding();
+  });
+  renderOnboardingStep();
+  let shouldShowOnboarding = true;
+  try {
+    shouldShowOnboarding = window.localStorage.getItem('pendulum-onboarding-v1') !== 'complete';
+  } catch (error) {
+    console.error('تعذر قراءة حالة دليل البداية.', error);
+  }
   const visibleModesFor = (mode) => {
     if (mode !== 'all') return [mode];
     return Object.keys(pendulums).filter((key) => accessUnlocked || !paidModes.has(key));
@@ -3388,10 +3467,28 @@ export function createUI(pendulums, actions) {
   renderEquations(compoundQaTheoryPanel);
   renderEquations(compoundQaProblemsPanel);
   renderEquations(compoundQaMultipleChoicePanel);
+  Object.entries(controlDefinitions).forEach(([mode, definitions]) => {
+    const savedParameters = preferences?.parameters?.[mode];
+    if (!savedParameters || !pendulums[mode]) return;
+    definitions.forEach(({ key, min, max }) => {
+      const savedValue = savedParameters[key];
+      if (!Number.isFinite(savedValue)) return;
+      const dynamicMax = mode === 'torsion' && key === 'r'
+        ? Math.max(min, Math.min(max, pendulums.torsion.params.L / 2))
+        : max;
+      pendulums[mode].params[key] = Math.min(dynamicMax, Math.max(min, savedValue));
+    });
+  });
+  const savedMode = preferences?.activeMode;
+  const initialMode = (savedMode === 'all' || pendulums[savedMode])
+    && (!paidModes.has(savedMode) || accessUnlocked)
+    ? savedMode
+    : 'spring';
+  const playbackSpeeds = [0.25, 0.5, 1, 2];
   const state = {
-    activeMode: 'spring',
+    activeMode: initialMode,
     play: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-    playbackSpeed: 1,
+    playbackSpeed: playbackSpeeds.includes(preferences?.playbackSpeed) ? preferences.playbackSpeed : 1,
     showForces: true,
     showEnergy: true,
     showFresnel: true,
@@ -3402,6 +3499,25 @@ export function createUI(pendulums, actions) {
     showLabels: true,
     walkMode: false,
   };
+  let preferencesSaveTimeout = 0;
+  const savePreferencesNow = () => {
+    window.clearTimeout(preferencesSaveTimeout);
+    preferencesSaveTimeout = 0;
+    const parameters = Object.fromEntries(Object.entries(controlDefinitions).map(([mode, definitions]) => [
+      mode,
+      Object.fromEntries(definitions.map(({ key }) => [key, pendulums[mode].params[key]])),
+    ]));
+    saveSessionPreferences({
+      activeMode: state.activeMode,
+      playbackSpeed: state.playbackSpeed,
+      parameters,
+    });
+  };
+  const schedulePreferencesSave = () => {
+    window.clearTimeout(preferencesSaveTimeout);
+    preferencesSaveTimeout = window.setTimeout(savePreferencesNow, 180);
+  };
+  window.addEventListener('pagehide', savePreferencesNow);
   const torsionCasesToggle = app.querySelector('#torsion-cases-toggle');
   const sceneDragHint = app.querySelector('#scene-drag-hint');
   const torsionCasesMenu = app.querySelector('#torsion-cases-menu');
@@ -3864,6 +3980,7 @@ export function createUI(pendulums, actions) {
         if (state.activeMode === 'spring' && state.showFresnel) actions.frontView('spring', true);
       }
       actions.refresh();
+      schedulePreferencesSave();
     });
     const wrapper = document.createElement('div');
     wrapper.className = 'control scene-symbol-editor';
@@ -3897,6 +4014,7 @@ export function createUI(pendulums, actions) {
           pendulum.reset();
           refreshSpringInitial();
           actions.refresh();
+          schedulePreferencesSave();
         });
       });
 
@@ -3952,6 +4070,7 @@ export function createUI(pendulums, actions) {
         delete initialCondition.dataset.condition;
         refreshSpringInitial();
         actions.refresh();
+        schedulePreferencesSave();
       };
       ratioInput.addEventListener('input', updateCalculator);
       velocityDirection.addEventListener('change', updateCalculator);
@@ -4146,6 +4265,7 @@ export function createUI(pendulums, actions) {
     actions.setMode(mode, { showFresnel: state.showFresnel, visibleModes });
     playCue(mode === 'all' ? 'main' : 'q');
     refreshValues();
+    schedulePreferencesSave();
   }
 
   app.querySelectorAll('.nav-tab').forEach((button) => {
@@ -4321,6 +4441,7 @@ export function createUI(pendulums, actions) {
   });
   const sceneHelpToggle = app.querySelector('#scene-help-toggle');
   const sceneHelpPanel = app.querySelector('#scene-help-panel');
+  app.querySelector('#onboarding-open').addEventListener('click', openOnboarding);
   const closeSceneHelp = () => {
     sceneHelpPanel.hidden = true;
     sceneHelpToggle.setAttribute('aria-expanded', 'false');
@@ -4439,16 +4560,21 @@ export function createUI(pendulums, actions) {
     if (pendulum?.setTime) pendulum.setTime(pendulum.time - pendulum.stats().T0 / 100);
     refreshValues();
   });
+  const syncSpeedButtons = () => {
+    app.querySelectorAll('[data-speed]').forEach((item) => {
+      const active = Number(item.dataset.speed) === state.playbackSpeed;
+      item.classList.toggle('active', active);
+      item.setAttribute('aria-pressed', String(active));
+    });
+  };
   app.querySelectorAll('[data-speed]').forEach((button) => {
     button.addEventListener('click', () => {
       state.playbackSpeed = Number(button.dataset.speed);
-      app.querySelectorAll('[data-speed]').forEach((item) => {
-        const active = item === button;
-        item.classList.toggle('active', active);
-        item.setAttribute('aria-pressed', String(active));
-      });
+      syncSpeedButtons();
+      schedulePreferencesSave();
     });
   });
+  syncSpeedButtons();
   app.querySelector('#spring-timeline').addEventListener('input', (event) => {
     state.play = false;
     syncPlaybackButton();
@@ -4504,6 +4630,7 @@ export function createUI(pendulums, actions) {
     actions.frontView(state.activeMode, state.showFresnel);
   });
   setMode(state.activeMode);
+  if (shouldShowOnboarding) openOnboarding();
 
   function setPlayback(playing) {
     const next = Boolean(playing);

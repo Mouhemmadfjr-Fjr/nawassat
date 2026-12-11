@@ -39,29 +39,52 @@
         display: grid;
         place-content: center;
         justify-items: center;
-        gap: 12px;
+        gap: 16px;
         padding: 24px;
         background: #07111f;
         color: #f1f5f9;
         font: 700 16px system-ui, sans-serif;
         text-align: center;
       }
+      .site-loading-logo { width: 64px; height: 64px; }
       .site-loading-mark {
-        width: 36px;
-        height: 36px;
-        border: 3px solid rgba(241, 245, 249, .24);
-        border-top-color: #67e8c1;
-        border-radius: 50%;
-        animation: site-loading-spin .8s linear infinite;
+        width: min(280px, 72vw);
+        height: 4px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: rgba(241, 245, 249, .18);
       }
-      @keyframes site-loading-spin { to { transform: rotate(360deg); } }
+      .site-loading-mark::after {
+        content: "";
+        display: block;
+        width: 36%;
+        height: 100%;
+        border-radius: inherit;
+        background: #67e8c1;
+        animation: site-loading-progress 1.2s ease-in-out infinite;
+      }
+      .site-loading-tip {
+        max-width: 34ch;
+        margin: 0;
+        color: #cbd5e1;
+        font: 400 14px/1.7 system-ui, sans-serif;
+      }
+      @keyframes site-loading-progress {
+        from { transform: translateX(-180%); }
+        to { transform: translateX(380%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .site-loading-mark::after { animation-duration: 3s; }
+      }
     </style>
   </head>
   <body>
     <div id="app">
       <main class="site-loading" role="status" aria-live="polite">
-        <span class="site-loading-mark" aria-hidden="true"></span>
-        <span>جارٍ تحميل مختبر النواسات...</span>
+        <img class="site-loading-logo" src="%BASE_URL%elite-icon.svg" alt="" aria-hidden="true" />
+        <strong>جارٍ تجهيز مختبر النواسات...</strong>
+        <div class="site-loading-mark" aria-hidden="true"></div>
+        <p class="site-loading-tip">نصيحة فيزيائية: يزداد زمن دورة النواس البسيط بزيادة طول الخيط.</p>
       </main>
     </div>
     <script type="module" src="./src/bootstrap.js"></script>
