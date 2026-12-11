@@ -21,6 +21,16 @@
     </script>
     <title>مختبر النواسات الأربع — فجر ال600</title>
     <meta name="theme-color" content="#080808" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="مختبر النواسات الأربع" />
+    <meta property="og:description" content="مختبر فيزيائي تفاعلي ثلاثي الأبعاد لاستكشاف النواسات وقياس حركتها." />
+    <meta property="og:url" content="https://mouhemmadfjr-fjr.github.io/nawassat/" />
+    <meta property="og:image" content="https://mouhemmadfjr-fjr.github.io/nawassat/pwa-512.png" />
+    <meta property="og:image:alt" content="أيقونة مختبر النواسات الأربع" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="مختبر النواسات الأربع" />
+    <meta name="twitter:description" content="مختبر فيزيائي تفاعلي ثلاثي الأبعاد لاستكشاف النواسات وقياس حركتها." />
+    <meta name="twitter:image" content="https://mouhemmadfjr-fjr.github.io/nawassat/pwa-512.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -68,6 +78,50 @@
         margin: 0;
         color: #cbd5e1;
         font: 400 14px/1.7 system-ui, sans-serif;
+      }
+      .webgl-fallback {
+        place-content: start center;
+        text-align: start;
+      }
+      .webgl-fallback-card {
+        width: min(680px, 100%);
+        padding: clamp(20px, 5vw, 36px);
+        border: 1px solid rgba(148, 163, 184, .24);
+        border-radius: 20px;
+        background: #101d30;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+      }
+      .webgl-fallback-card h1 {
+        margin: 0 0 12px;
+        font-size: clamp(1.35rem, 4vw, 1.8rem);
+      }
+      .webgl-fallback-card h2 {
+        margin: 24px 0 10px;
+        font-size: 1rem;
+      }
+      .webgl-fallback-card p,
+      .webgl-fallback-card li {
+        color: #cbd5e1;
+        font-size: .9rem;
+        line-height: 1.8;
+      }
+      .webgl-fallback-card ul {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+        padding-inline-start: 22px;
+      }
+      .webgl-fallback-card button {
+        min-height: 44px;
+        margin-block-start: 18px;
+        padding: 8px 18px;
+        border: 0;
+        border-radius: 10px;
+        background: #38bdf8;
+        color: #07111f;
+        font: inherit;
+        font-weight: 800;
+        cursor: pointer;
       }
       @keyframes site-loading-progress {
         from { transform: translateX(-180%); }

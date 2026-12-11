@@ -8759,3 +8759,40 @@ summary {
 .scene-help-toggle {
   transition-duration: var(--motion-ui);
 }
+
+.scene-runtime-notice {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: grid;
+  gap: 8px;
+  width: min(500px, calc(100% - 24px));
+  padding: 18px;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--surface-glass-border);
+  border-radius: 16px;
+  background: var(--surface-glass-raised);
+  color: var(--text);
+  box-shadow: var(--surface-glass-shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.scene-runtime-notice p {
+  margin: 0;
+  color: var(--soft);
+}
+
+.scene-runtime-notice button {
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #07111f;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}

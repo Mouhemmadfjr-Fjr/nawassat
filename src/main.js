@@ -98,6 +98,7 @@ let camera;
 let orbitControls;
 let showFresnel = true;
 let rooms = null;
+let sceneRuntimeNotice = null;
 const roomLevels = {};
 const roomLoads = new Map();
 let liveGraphs = null;
@@ -267,6 +268,38 @@ function roomIsNeeded(key) {
     : activeMode === key;
 }
 
+function dismissSceneRuntimeNotice(reason) {
+  if (reason && sceneRuntimeNotice?.dataset.reason !== reason) return;
+  sceneRuntimeNotice?.remove();
+  sceneRuntimeNotice = null;
+}
+
+function showSceneRuntimeNotice(title, message, actionLabel, onAction, reason) {
+  if (!sceneWrap) return;
+  dismissSceneRuntimeNotice();
+  const notice = document.createElement('aside');
+  notice.className = 'scene-runtime-notice';
+  if (reason) notice.dataset.reason = reason;
+  notice.setAttribute('role', 'alert');
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  const description = document.createElement('p');
+  description.textContent = message;
+  notice.append(heading, description);
+  if (actionLabel && onAction) {
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.textContent = actionLabel;
+    action.addEventListener('click', () => {
+      dismissSceneRuntimeNotice();
+      onAction();
+    });
+    notice.append(action);
+  }
+  sceneWrap.append(notice);
+  sceneRuntimeNotice = notice;
+}
+
 function ensureRoom(level) {
   const key = level.pendulumId;
   if (rooms?.[key] || roomLoads.has(key)) return;
@@ -281,6 +314,7 @@ function ensureRoom(level) {
       rooms[key] = room;
       room.visible = true;
       scene.add(room);
+      dismissSceneRuntimeNotice('room');
       applySceneLayout(activeMode);
       if (walkMode && activeMode === key) enterWalkMode(room);
       if (typeof renderer.compileAsync === 'function') {
@@ -295,7 +329,16 @@ function ensureRoom(level) {
     })
     .finally(() => roomLoads.delete(key));
   roomLoads.set(key, loading);
-  loading.catch((error) => console.error(`تعذر تحميل غرفة ${key}.`, error));
+  loading.catch((error) => {
+    console.error(`تعذر تحميل غرفة ${key}.`, error);
+    showSceneRuntimeNotice(
+      `تعذر تحميل غرفة ${modeLabels[key] ?? 'النواس'}`,
+      'يمكن متابعة حركة النواس وقياساته في العرض المبسط، أو إعادة محاولة تحميل الغرفة.',
+      'إعادة المحاولة',
+      () => ensureRoom(level),
+      'room',
+    );
+  });
 }
 
 function applySceneLayout(mode) {
@@ -404,11 +447,17 @@ mountMobileControls(sceneWrap, movementKeys);
 scene = new THREE.Scene();
 scene.background = new THREE.Color('#d8ddd3');
 scene.fog = new THREE.Fog('#d8ddd3', 70, 150);
-renderer = new THREE.WebGLRenderer({
-  antialias: qualityLevel === 'high',
-  alpha: false,
-  powerPreference: 'high-performance',
-});
+try {
+  renderer = new THREE.WebGLRenderer({
+    antialias: qualityLevel === 'high',
+    alpha: false,
+    powerPreference: 'high-performance',
+  });
+} catch (error) {
+  const unavailableError = new Error('WebGL 2 renderer initialization failed.', { cause: error });
+  unavailableError.name = 'WebGLUnavailableError';
+  throw unavailableError;
+}
 renderer.setPixelRatio(Math.min(
   window.devicePixelRatio || 1,
   pixelRatioForQuality(qualityLevel),
@@ -436,6 +485,19 @@ environmentScene.traverse((object) => {
 });
 environmentGenerator.dispose();
 sceneWrap.append(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  showSceneRuntimeNotice(
+    'انقطع اتصال الرسوميات',
+    'يحاول المتصفح استعادة WebGL. إذا لم يعد المشهد، أعد تحميل التطبيق.',
+    'إعادة تحميل التطبيق',
+    () => window.location.reload(),
+    'webgl',
+  );
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  dismissSceneRuntimeNotice('webgl');
+  requestSceneRender();
+});
 
 orbitControls = new OrbitControls(camera, renderer.domElement);
 orbitControls.enableDamping = true;
