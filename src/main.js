@@ -20,6 +20,7 @@ import { mountMobileControls } from './game/game-ui.js';
 import { gsap } from 'gsap';
 import { showPwaInstallNotice } from './pwa-install.js';
 import { readSessionPreferences } from './session-preferences.js';
+import { createLiveGraphs } from './live-graphs.js';
 import './style.css';
 
 const sessionPreferences = readSessionPreferences();
@@ -71,6 +72,12 @@ const pendulums = {
   simple: createSimplePendulum(1.9),
   compound: createCompoundPendulum(5.7),
 };
+const modeLabels = {
+  spring: 'النواس المرن',
+  torsion: 'نواس الفتل',
+  simple: 'النواس البسيط',
+  compound: 'النواس المركب',
+};
 
 const stage = {
   all: { x: 0, y: 0.5 },
@@ -93,6 +100,7 @@ let showFresnel = true;
 let rooms = null;
 const roomLevels = {};
 const roomLoads = new Map();
+let liveGraphs = null;
 let walkMode = false;
 let walkYaw = 0;
 let walkPitch = 0;
@@ -336,6 +344,7 @@ const ui = createUI(pendulums, {
     applyRoomOpening(mode);
     applySceneLayout(mode);
     frontView(mode, showFresnel);
+    updateSceneReadouts();
   },
   frontView(mode, enabled) {
     frontView(mode, enabled);
@@ -368,6 +377,7 @@ const ui = createUI(pendulums, {
   },
   refresh() {
     ui?.refresh();
+    updateSceneReadouts();
   },
   zoomIn() {
     if (!camera) return;
@@ -386,6 +396,8 @@ const ui = createUI(pendulums, {
     orbitControls.update();
   },
 }, sessionPreferences);
+liveGraphs = createLiveGraphs(document.querySelector('#live-graphs'));
+updateSceneReadouts();
 sceneWrap = document.querySelector('#scene-wrap');
 if (!sceneWrap) throw new Error('The scene container #scene-wrap is missing.');
 mountMobileControls(sceneWrap, movementKeys);
@@ -871,17 +883,20 @@ function updateActivePendulums(step) {
     pendulums[activeMode].update(step, animationFlags);
   }
 }
-const modeLabels = {
-  spring: 'النواس المرن',
-  torsion: 'نواس الفتل',
-  simple: 'النواس البسيط',
-  compound: 'النواس المركب',
-};
-
 function updateSceneReadouts() {
   const container = document.querySelector('#scene-readouts');
   if (!container) return;
   const modes = activeMode === 'all' ? activeVisibleModes : [activeMode];
+  const graphMode = modes[0];
+  if (graphMode) {
+    const graphPendulum = pendulums[graphMode];
+    liveGraphs?.update(
+      graphMode,
+      graphPendulum.stats(),
+      Number(graphPendulum.time ?? 0),
+      graphPendulum.params,
+    );
+  }
   const cards = modes.map((mode) => {
     const pendulum = pendulums[mode];
     const stats = pendulum.stats();

@@ -424,17 +424,15 @@ export function createDashedLine(points, { color = COLORS.equilibrium, dash = 0.
   line.computeLineDistances();
   line.renderOrder = 8;
   line.setPoints = (nextPoints) => {
-    const position = geometry.getAttribute('position');
-    if (position?.count === nextPoints.length) {
-      for (let index = 0; index < nextPoints.length; index += 1) {
-        const point = nextPoints[index];
-        position.setXYZ(index, point.x, point.y, point.z);
-      }
-      position.needsUpdate = true;
-      geometry.computeBoundingSphere();
-    } else {
-      geometry.setFromPoints(nextPoints);
+    let position = geometry.getAttribute('position');
+    if (position?.count !== nextPoints.length) {
+      position = new THREE.Float32BufferAttribute(new Float32Array(nextPoints.length * 3), 3);
+      geometry.setAttribute('position', position);
     }
+    nextPoints.forEach((point, index) => position.setXYZ(index, point.x, point.y, point.z));
+    position.needsUpdate = true;
+    geometry.setDrawRange(0, nextPoints.length);
+    geometry.computeBoundingSphere();
     line.computeLineDistances();
   };
   return line;
