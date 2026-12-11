@@ -635,6 +635,11 @@ body.spring-fresnel-mode #scene-wrap {
   --purple: #818cf8;
   --green: #67e8c1;
   --shadow: rgba(0, 0, 0, 0.26);
+  --surface-glass: rgba(16, 29, 48, 0.88);
+  --surface-glass-raised: rgba(11, 23, 39, 0.92);
+  --surface-glass-border: rgba(148, 163, 184, 0.24);
+  --surface-glass-shadow: 0 16px 42px rgba(0, 0, 0, 0.24);
+  --motion-ui: 220ms ease;
 }
 
 html {
@@ -8718,4 +8723,39 @@ summary {
     transition-duration: .01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+.topbar {
+  background: var(--surface-glass);
+  border-color: var(--surface-glass-border);
+  box-shadow: var(--surface-glass-shadow);
+}
+
+.scene-controls-panel {
+  background: var(--surface-glass-raised);
+  border-color: var(--surface-glass-border);
+  box-shadow: var(--surface-glass-shadow);
+}
+
+.scene-readout-card,
+.scene-help-toggle {
+  border-color: var(--surface-glass-border);
+  background: var(--surface-glass);
+  color: var(--text);
+  box-shadow: var(--surface-glass-shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.scene-readout-card > span {
+  color: var(--soft);
+}
+
+.scene-readout-card bdi {
+  color: var(--text);
+}
+
+.scene-controls-toggle,
+.scene-help-toggle {
+  transition-duration: var(--motion-ui);
 }
