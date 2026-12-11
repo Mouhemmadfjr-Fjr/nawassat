@@ -2305,24 +2305,6 @@ export function createUI(pendulums, actions, preferences = null) {
               </aside>
             </div>
           </div>
-          <section class="live-graphs" id="live-graphs" aria-label="الرسوم البيانية الحية">
-            <header class="live-graphs-header">
-              <h3>تحليل الحركة الحي</h3>
-              <span id="live-graph-mode"></span>
-            </header>
-            <dl class="live-measurements" id="live-measurements" aria-label="قياسات النواس الحالية"></dl>
-            <div class="live-graphs-grid">
-              <figure>
-                <figcaption>الإزاحة أو الزاوية مقابل الزمن</figcaption>
-                <canvas data-live-graph="time" role="img"></canvas>
-              </figure>
-              <figure>
-                <figcaption>مخطط الطور</figcaption>
-                <canvas data-live-graph="phase" role="img"></canvas>
-              </figure>
-            </div>
-            <output id="live-graph-summary">ابدأ الحركة لعرض القياسات.</output>
-          </section>
         </section>
 
         <aside class="side-stack" id="side-stack">

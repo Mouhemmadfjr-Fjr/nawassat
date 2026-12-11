@@ -7920,89 +7920,6 @@ input:focus-visible {
 }
 
 /* Clear, responsive scene guidance and camera controls. */
-.live-graphs {
-  --graph-axis: #94a3b8;
-  --graph-grid: rgba(148, 163, 184, .22);
-  --graph-text: #dbe4ec;
-  --graph-primary: #38bdf8;
-  --graph-cursor: #fbbf24;
-  margin-top: 16px;
-  padding: clamp(14px, 2.5vw, 22px);
-  border: 1px solid rgba(148, 163, 184, .24);
-  border-radius: 16px;
-  background: #101d30;
-  color: #f1f5f9;
-}
-.live-graphs-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.live-graphs-header h3 {
-  margin: 0;
-  font-size: 1rem;
-}
-.live-graphs-header span {
-  color: #a7f3d0;
-  font-size: .82rem;
-  font-weight: 700;
-}
-.live-measurements {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-  gap: 7px;
-  margin: 0 0 14px;
-}
-.live-measurements > div {
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid rgba(148, 163, 184, .16);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, .035);
-}
-.live-measurements dt {
-  color: #aebdcb;
-  font-size: .68rem;
-}
-.live-measurements dd {
-  margin: 3px 0 0;
-  color: #f1f5f9;
-  font-size: .78rem;
-  font-weight: 800;
-}
-.live-graphs-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.live-graphs-grid figure {
-  min-width: 0;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid rgba(148, 163, 184, .18);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, .035);
-}
-.live-graphs-grid figcaption {
-  margin-bottom: 6px;
-  color: #dbe4ec;
-  font-size: .8rem;
-  font-weight: 700;
-}
-.live-graphs-grid canvas {
-  display: block;
-  width: 100%;
-}
-#live-graph-summary {
-  display: block;
-  margin-top: 10px;
-  color: #cbd5e1;
-  font-size: .78rem;
-  direction: ltr;
-  text-align: center;
-}
 .scene-readouts {
   position: absolute;
   z-index: 8;
@@ -8279,7 +8196,6 @@ input:focus-visible {
 }
 
 @media (max-width: 600px) {
-  .live-graphs-grid { grid-template-columns: minmax(0, 1fr); }
   .scene-visual #scene-wrap,
   .app-shell.sidebar-collapsed .scene-visual #scene-wrap {
     height: min(70dvh, 640px);
