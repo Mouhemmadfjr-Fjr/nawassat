@@ -9356,3 +9356,172 @@ video {
     word-break: normal;
   }
 }
+
+
+/* Final mobile readability pass: give every content block the full phone width. */
+@media (max-width: 820px) {
+  #app .app-shell,
+  #app .hero,
+  #app .hero-copy,
+  #app .layout,
+  #app .scene-panel,
+  #app .side-stack,
+  #app .panel,
+  #app .controls-panel,
+  #app .control-group,
+  #app .below-stage-blocks,
+  #app .reorderable-block,
+  #app .scene-symbol-panel,
+  #app .spring-qa-panel,
+  #app .spring-qa-group,
+  #app .spring-theory,
+  #app .symbol-guide-section,
+  #app .source-laws,
+  #app .source-law-card,
+  #app .comparison-card,
+  #app .symbol-card-grid,
+  #app .symbol-physics-card,
+  #app .scene-key,
+  #app .einstein-card,
+  #app .torsion-reference,
+  #app .compound-cases-menu,
+  #app .simple-cases-menu,
+  #app .torsion-cases-menu {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  #app p,
+  #app li,
+  #app label,
+  #app summary,
+  #app .hero-copy,
+  #app .einstein-card,
+  #app .source-law-card,
+  #app .comparison-card,
+  #app .spring-qa-panel,
+  #app .spring-qa-group,
+  #app .spring-qa-question,
+  #app .spring-qa-problem-title,
+  #app .spring-qa-problem-source-title,
+  #app .spring-qa-problem-statement,
+  #app .spring-qa-problem-requirements,
+  #app .spring-qa-intro,
+  #app .theory-group,
+  #app .symbol-card-meaning,
+  #app .symbol-card-meta,
+  #app .scene-key,
+  #app .key-item,
+  #app .torsion-case-copy,
+  #app .compound-cases-intro,
+  #app .paid-scenes-note,
+  #app .rail-hint,
+  #app .info-box {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+    text-wrap: pretty;
+  }
+
+  #app .hero-copy > p,
+  #app .einstein-card p,
+  #app .source-law-card p,
+  #app .comparison-card p,
+  #app .spring-qa-panel p,
+  #app .spring-qa-group p,
+  #app .theory-group p,
+  #app .info-box p {
+    width: 100%;
+    max-width: none;
+  }
+
+  #app .einstein-card {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  #app .einstein-visual {
+    flex: 0 0 auto;
+  }
+
+  #app .einstein-card > :not(.einstein-visual) {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  #app .torsion-reference,
+  #app .torsion-case-option,
+  #app .simple-case-option,
+  #app .compound-case-option {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #app .scene-key-items,
+  #app .law-columns,
+  #app .law-columns-three,
+  #app .comparison-selectors,
+  #app .symbol-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #app .law-equation,
+  #app .theory-equation,
+  #app .spring-theory-equations,
+  #app .symbol-card-equation {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
+
+@media (max-width: 480px) {
+  #app {
+    padding-inline: 8px;
+  }
+
+  #app .hero,
+  #app .panel,
+  #app .controls-panel,
+  #app .control-group,
+  #app .source-law-card,
+  #app .comparison-card,
+  #app .spring-qa-group,
+  #app .scene-key,
+  #app .einstein-card {
+    padding-inline: 12px;
+  }
+
+  #app p,
+  #app li,
+  #app label,
+  #app .hero-copy,
+  #app .source-law-card,
+  #app .comparison-card,
+  #app .spring-qa-question,
+  #app .spring-qa-problem-title,
+  #app .spring-qa-problem-statement,
+  #app .spring-qa-problem-requirements,
+  #app .spring-qa-intro,
+  #app .theory-group,
+  #app .info-box {
+    font-size: 14px;
+    line-height: 1.8;
+  }
+
+  #app .hero h2 {
+    font-size: clamp(1.2rem, 5vw, 1.5rem);
+    line-height: 1.45;
+  }
+
+  #app .panel h3,
+  #app .controls-panel-title,
+  #app .spring-qa-problem-title {
+    line-height: 1.55;
+  }
+}
