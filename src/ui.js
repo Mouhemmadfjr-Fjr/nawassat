@@ -894,16 +894,16 @@ const symbolCardRelations = {
       lawRelation('تعريف السعة', 'X_{max}=A', 'A هنا رمز السعة المعطاة في نص المسألة، وليس نقطة هندسية.'),
       lawRelation('المسافة بين النهايتين', 'AB=2X_{max}\\;\\Rightarrow\\;X_{max}=\\frac{AB}{2}', 'A وB موضعا الجسم عند طرفي الاهتزاز؛ المسافة بينهما تساوي ضعفي السعة.'),
       lawRelation('المسافة من مركز الاهتزاز إلى طرف', 'X_{max}=OA=OB', 'إذا كانت O منتصف القطعة AB، فإن المسافة من O إلى أي طرف تساوي السعة.'),
-      lawRelation('من تابع المطال', '\\bar{x}(t)=C\\cos(\\omega_0t+\\varphi)\\;\\Rightarrow\\;X_{max}=|C|', 'السعة هي القيمة المطلقة لمعامل جيب التمام.'),
+      lawRelation('من تابع المطال', '\\bar{x}(t)=C\\cos(\\omega_0t+\\varphi)\\;\\Rightarrow\\;X_{max}=|C|', 'C معامل التابع ووحدته m؛ السعة هي القيمة المطلقة لهذا المعامل.'),
       lawRelation('من القيم العظمى للمطال', 'X_{max}=\\max_t|\\bar{x}(t)|', 'تُقرأ من منحنى المطال أو من جدول القيم خلال دورة كاملة.'),
-      lawRelation('من مطال معلوم وطور معلوم', 'X_{max}=\\frac{|\\bar{x}(t)|}{|\\cos(\\omega_0t+\\varphi)|}', 'بشرط ألا يكون جيب التمام مساويًا للصفر.'),
+      lawRelation('من مطال معلوم وطور معلوم', 'X_{max}=\\frac{|\\bar{x}(t)|}{|\\cos(\\omega_0t+\\varphi)|}', 'بشرط ألا يكون جيب التمام صفراً، وأن تكون |x̄(t)|≤Xmax.'),
       lawRelation('إذا أُطلق الجسم من السكون', 'X_{max}=|\\bar{x}(0)|', 'عندما تكون السرعة الابتدائية صفرًا ويبدأ الجسم من أحد الطرفين.'),
       lawRelation('من الشروط الابتدائية العامة', 'X_{max}=\\sqrt{\\bar{x}(0)^2+\\frac{v(0)^2}{\\omega_0^2}}', 'تُستخدم الإزاحة والسرعة الابتدائيتان معًا، مع معرفة النبض الخاص.'),
       lawRelation('من السرعة الأعظمية', 'v_{max}=\\omega_0X_{max}\\;\\Rightarrow\\;X_{max}=\\frac{v_{max}}{\\omega_0}', 'تبلغ السرعة قيمتها العظمى عند موضع التوازن.'),
       lawRelation('من التسارع الأعظمي', 'a_{max}=\\omega_0^2X_{max}\\;\\Rightarrow\\;X_{max}=\\frac{a_{max}}{\\omega_0^2}', 'يبلغ مقدار التسارع قيمته العظمى عند طرفي الاهتزاز.'),
       lawRelation('من الطاقة الميكانيكية', 'E=\\frac12kX_{max}^2\\;\\Rightarrow\\;X_{max}=\\sqrt{\\frac{2E}{k}}', 'للنواس المرن المثالي.'),
       lawRelation('العلاقة الذهبية', 'v=\\pm\\omega_0\\sqrt{X_{max}^2-\\bar{x}^2}\\;\\Rightarrow\\;X_{max}=\\sqrt{\\bar{x}^2+\\frac{v^2}{\\omega_0^2}}'),
-      lawRelation('من جدول مرونة النابض', '\\begin{aligned}k&=\\frac{F_2-F_1}{\\Delta\\ell_2-\\Delta\\ell_1},\\\\F_{max}&=kX_{max}\\;\\Rightarrow\\;X_{max}=\\frac{F_{max}}{k}\\end{aligned}', 'F₁ وF₂ قوتا النابض عند الاستطالتين Δℓ₁ وΔℓ₂؛ احسب الميل k ثم استخدم مقدار قوة الإرجاع الأعظمية Fmax=kXmax.'),
+      lawRelation('من جدول مرونة النابض', '\\begin{aligned}k&=\\frac{F_2-F_1}{\\Delta\\ell_2-\\Delta\\ell_1},\\\\F_{max}&=kX_{max}\\;\\Rightarrow\\;X_{max}=\\frac{F_{max}}{k}\\end{aligned}', 'F₁ وF₂ قوتا النابض عند الاستطالتين Δℓ₁ وΔℓ₂؛ احسب الميل k ثم استخدم مقدار قوة الإرجاع الأعظمية Fmax=kXmax، لا شدة قوة النابض الكلية.'),
     ],
     v: [
       lawRelation('تعريف السرعة اللحظية', 'v=\\frac{d\\bar{x}}{dt}'),
@@ -943,7 +943,7 @@ const symbolCardRelations = {
       lawRelation('من عدد الاهتزازات والتواتر', '\\Delta t=\\frac{N}{f_0}'),
     ],
     'φ': [
-      lawRelation('من الإزاحة والسرعة الابتدائيتين', '\\varphi=\\operatorname{atan2}\\left(-\\frac{v(0)}{\\omega_0},\\bar{x}(0)\\right)', 'تحدد atan2 الربع الصحيح للطور؛ يجب استخدام الإزاحة والسرعة مع إشارتَيهما.'),
+      lawRelation('من الإزاحة والسرعة الابتدائيتين', '\\varphi=\\operatorname{atan2}\\left(-\\frac{v(0)}{\\omega_0},\\bar{x}(0)\\right)', 'تحدد atan2 الربع الصحيح للطور؛ يجب استخدام الإزاحة والسرعة مع إشارتَيهما، ويشترط أن تكون السعة غير معدومة.'),
       lawRelation('من الإزاحة الابتدائية فقط', '\\cos\\varphi=\\frac{\\bar{x}(0)}{X_{max}}', 'هذه العلاقة تحدد جيب التمام فقط؛ نحتاج إشارة السرعة الابتدائية لاختيار الربع الصحيح.'),
     ],
     'Φ': [
@@ -952,7 +952,7 @@ const symbolCardRelations = {
     ],
     t: [
       lawRelation('من الطور اللحظي', 't=\\frac{\\Phi-\\varphi+2\\pi n}{\\omega_0}', 'n عدد صحيح يختار دورة الحركة المطلوبة.'),
-      lawRelation('من المطال عند زمن مجهول', 't=\\frac{\\pm\\arccos\\left(\\bar{x}/X_{max}\\right)-\\varphi+2\\pi n}{\\omega_0}', 'تُختار الإشارة والفرع وفق اتجاه السرعة في المسألة، وn عدد صحيح.'),
+      lawRelation('من المطال عند زمن مجهول', 't=\\frac{\\pm\\arccos\\left(\\bar{x}/X_{max}\\right)-\\varphi+2\\pi n}{\\omega_0}', 'يشترط |x̄|≤Xmax؛ تُختار الإشارة والفرع وفق اتجاه السرعة، وn عدد صحيح.'),
     ],
     'Eₖ': [
       lawRelation('الطاقة الحركية من الطاقتين', 'E_k=E-E_p'),
