@@ -1212,6 +1212,7 @@ const symbolDisplayLatex = {
   'ω': '\\omega',
   'w = mg': 'W',
   'Fₛ': 'F_s',
+  'Δt': '\\Delta t',
   'Fₘₐₓ': 'F_{max}',
   'Fₛ₀': 'F_{s0}',
   'R_f': 'R_f',
