@@ -29,6 +29,7 @@ const qualityOptions = {
 const hasLowResources = (navigator.hardwareConcurrency || 8) <= 4
   || (navigator.deviceMemory || 8) <= 4
   || Boolean(navigator.connection?.saveData)
+  || window.matchMedia('(max-width: 820px)').matches
   || window.matchMedia('(prefers-reduced-motion: reduce)').matches
   || document.documentElement.classList.contains('lite');
 const shouldStartLow = Boolean(navigator.connection?.saveData)
@@ -398,6 +399,7 @@ renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(
   window.devicePixelRatio || 1,
   qualityOptions[qualityLevel].pixelRatio,
+  window.matchMedia('(max-width: 820px)').matches ? 1.25 : Infinity,
 ));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.setSize(sceneWrap.clientWidth, sceneWrap.clientHeight);
@@ -428,6 +430,12 @@ orbitControls.enableDamping = true;
 orbitControls.enableZoom = true;
 orbitControls.enablePan = true;
 orbitControls.enableRotate = true;
+orbitControls.dampingFactor = 0.075;
+orbitControls.rotateSpeed = 0.78;
+orbitControls.zoomSpeed = 0.82;
+orbitControls.panSpeed = 0.78;
+orbitControls.minDistance = 2.8;
+orbitControls.maxDistance = 42;
 orbitControls.minPolarAngle = THREE.MathUtils.degToRad(10);
 orbitControls.maxPolarAngle = THREE.MathUtils.degToRad(85);
 orbitControls.target.set(0, 0.6, 0);
@@ -520,7 +528,11 @@ function resizeRendererForPixelRatio(pixelRatio) {
 }
 
 function targetPixelRatio(duringInteraction = interactionActive) {
-  const baseRatio = Math.min(window.devicePixelRatio || 1, qualityOptions[qualityLevel].pixelRatio);
+  const baseRatio = Math.min(
+    window.devicePixelRatio || 1,
+    qualityOptions[qualityLevel].pixelRatio,
+    window.matchMedia('(max-width: 820px)').matches ? 1.25 : Infinity,
+  );
   return duringInteraction ? Math.max(0.75, baseRatio * 0.75) : baseRatio;
 }
 
