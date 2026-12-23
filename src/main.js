@@ -385,7 +385,6 @@ const ui = createUI(pendulums, {
     applyRoomOpening(mode);
     applySceneLayout(mode);
     frontView(mode, showFresnel);
-    updateSceneReadouts();
   },
   frontView(mode, enabled) {
     frontView(mode, enabled);
@@ -418,7 +417,6 @@ const ui = createUI(pendulums, {
   },
   refresh() {
     ui?.refresh();
-    updateSceneReadouts();
   },
   zoomIn() {
     if (!camera) return;
@@ -437,7 +435,6 @@ const ui = createUI(pendulums, {
     orbitControls.update();
   },
 }, sessionPreferences);
-updateSceneReadouts();
 sceneWrap = document.querySelector('#scene-wrap');
 if (!sceneWrap) throw new Error('The scene container #scene-wrap is missing.');
 mountMobileControls(sceneWrap, movementKeys);
@@ -912,7 +909,6 @@ dragCanvas.addEventListener('dblclick', () => {
 
 const clock = new THREE.Clock();
 let refreshElapsed = 0;
-let readoutElapsed = 0;
 let animationFrameId = 0;
 let pageVisible = !document.hidden;
 let sceneVisible = typeof IntersectionObserver === 'undefined';
@@ -942,43 +938,6 @@ function updateActivePendulums(step) {
     pendulums[activeMode].update(step, animationFlags);
   }
 }
-function updateSceneReadouts() {
-  const container = document.querySelector('#scene-readouts');
-  if (!container) return;
-  const modes = activeMode === 'all' ? activeVisibleModes : [activeMode];
-  const cards = modes.map((mode) => {
-    const pendulum = pendulums[mode];
-    const stats = pendulum.stats();
-    const time = Number(pendulum.time ?? 0);
-    const period = Number(stats.T0 ?? stats.period);
-    const displacement = mode === 'spring' ? Number(stats.x) : Number(stats.theta);
-    const displacementLabel = mode === 'spring' ? 'الإزاحة' : 'الإزاحة الزاوية';
-    const displacementUnit = mode === 'spring' ? 'm' : 'rad';
-    const values = [
-      ['الزمن', time, 's'],
-      ['الدور', period, 's'],
-      [displacementLabel, displacement, displacementUnit],
-    ].filter(([, value]) => Number.isFinite(value));
-    const card = document.createElement('section');
-    card.className = 'scene-readout-card';
-    const heading = document.createElement('strong');
-    heading.textContent = modeLabels[mode];
-    card.append(heading);
-    values.forEach(([label, value, unit]) => {
-      const row = document.createElement('span');
-      const name = document.createElement('span');
-      const reading = document.createElement('bdi');
-      name.textContent = label;
-      reading.dir = 'ltr';
-      reading.textContent = `${Number(value).toLocaleString('ar', { maximumFractionDigits: 2 })} ${unit}`;
-      row.append(name, reading);
-      card.append(row);
-    });
-    return card;
-  });
-  container.replaceChildren(...cards);
-}
-
 function moveFirstPerson(delta) {
   if (!camera || !orbitControls || !walkMode || activeMode === 'all' || movementKeys.size === 0) return;
   const roomCenter = stage[activeMode]?.x ?? 0;
@@ -1191,14 +1150,9 @@ function animate(timestamp) {
   if (bloomPass) bloomPass.enabled = realismEnabled && qualityLevel !== 'low';
   if (vignettePass) vignettePass.enabled = realismEnabled && qualityLevel !== 'low';
   refreshElapsed += frameDelta;
-  readoutElapsed += frameDelta;
   if (refreshElapsed >= 1 / 15) {
     refreshElapsed = 0;
     ui.refresh();
-  }
-  if (readoutElapsed >= 0.25) {
-    readoutElapsed = 0;
-    updateSceneReadouts();
   }
   const controlsChanged = orbitControls.update();
   constrainCameraToRoom(dt);

@@ -1342,7 +1342,12 @@ function setupSymbolCarousels(root) {
     const selectedSet = new Set();
 
     const resizeSlides = () => {
-      const width = Math.max(0, viewport.clientWidth - 4);
+      const viewportStyle = window.getComputedStyle(viewport);
+      const horizontalPadding = (
+        parseFloat(viewportStyle.paddingInlineStart)
+        + parseFloat(viewportStyle.paddingInlineEnd)
+      );
+      const width = Math.max(0, viewport.clientWidth - horizontalPadding - 4);
       const mobile = window.matchMedia('(max-width: 650px)').matches;
       const cardWidth = mobile
         ? width
@@ -2126,7 +2131,6 @@ export function createUI(pendulums, actions, preferences = null) {
           <div class="scene-stage">
             <div class="scene-visual">
               <div id="scene-wrap" aria-label="المشهد الفيزيائي ثلاثي الأبعاد"></div>
-              <output class="scene-readouts" id="scene-readouts" aria-label="قياسات الحركة"></output>
               <button class="scene-help-toggle" id="scene-help-toggle" type="button"
                 aria-expanded="false" aria-controls="scene-help-panel">
                 ${iconSvg('help')}
