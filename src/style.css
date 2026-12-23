@@ -9222,3 +9222,137 @@ video {
     scroll-behavior: auto;
   }
 }
+
+
+/* Mobile reading layout: preserve desktop content flow without narrow text columns. */
+@media (max-width: 820px) {
+  #app {
+    width: 100%;
+    max-width: 100%;
+    padding-inline: 12px;
+    box-sizing: border-box;
+  }
+
+  .app-shell,
+  .hero,
+  .hero-copy,
+  .layout,
+  .scene-panel,
+  .side-stack,
+  .panel,
+  .controls-panel,
+  .control-group,
+  .info-box,
+  .scene-key,
+  .spring-qa-panel,
+  .spring-qa-group,
+  .spring-qa-card,
+  .theory-group,
+  .law-card,
+  .source-law-card,
+  .comparison-card,
+  .symbol-card {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .hero p,
+  .hero-copy p,
+  .panel p,
+  .info-box,
+  .theory-group p,
+  .spring-qa-intro,
+  .spring-qa-problem-statement,
+  .spring-qa-problem-requirements,
+  .spring-qa-answer,
+  .law-card,
+  .source-law-card,
+  .comparison-card,
+  .key-item {
+    max-width: none;
+    overflow-wrap: normal;
+    word-break: normal;
+    line-height: 1.75;
+  }
+
+  .hero,
+  .layout,
+  .side-stack,
+  .control-grid,
+  .law-columns,
+  .law-columns-three,
+  .comparison-selectors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel,
+  .controls-panel,
+  .control-group,
+  .info-box,
+  .scene-key,
+  .spring-qa-group,
+  .source-law-card,
+  .law-card,
+  .comparison-card {
+    padding-inline: clamp(12px, 3.5vw, 18px);
+  }
+
+  .panel p,
+  .info-box,
+  .theory-group p,
+  .spring-qa-intro,
+  .spring-qa-problem-statement,
+  .spring-qa-problem-requirements,
+  .key-item {
+    font-size: max(.9rem, 14px);
+  }
+}
+
+@media (max-width: 480px) {
+  #app {
+    padding-inline: 10px;
+  }
+
+  .app-shell {
+    gap: 12px;
+  }
+
+  .hero,
+  .panel,
+  .controls-panel,
+  .control-group,
+  .info-box,
+  .scene-key,
+  .spring-qa-group,
+  .source-law-card,
+  .law-card,
+  .comparison-card {
+    border-radius: 12px;
+  }
+
+  .hero p,
+  .panel p,
+  .info-box,
+  .theory-group p,
+  .spring-qa-intro,
+  .spring-qa-problem-statement,
+  .spring-qa-problem-requirements {
+    font-size: 14px;
+    line-height: 1.8;
+  }
+
+  .control-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .control,
+  .label-row,
+  .control label,
+  .control-group summary {
+    min-width: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
