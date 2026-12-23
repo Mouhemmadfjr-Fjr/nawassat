@@ -878,7 +878,7 @@ const symbolCardRelations = {
     x: [
       lawRelation('قانون قوة الإرجاع حول O', '\\vec F=-k\\vec x', 'هذه محصلة القوى حول مركز الاهتزاز، وليست قوة النابض الفعلية وحدها.'),
       lawRelation('تابع المطال', 'x(t)=X_{max}\\cos(\\omega_0t+\\varphi)'),
-      lawRelation('من تابع السرعة', 'x=-\\frac{1}{\\omega_0}\\frac{dv}{dt}'),
+      lawRelation('من التسارع أو مشتقة السرعة', 'x=-\\frac{1}{\\omega_0^2}\\frac{dv}{dt}', 'لأن a = dv/dt = −ω₀²x في الحركة التوافقية البسيطة.'),
     ],
     F: [
       lawRelation('قانون قوة الإرجاع المحصلة حول O', '\\vec F=-k\\vec x', 'قوة الإرجاع تتناسب طرديًا مع المطال وتعاكسه بالإشارة.'),
