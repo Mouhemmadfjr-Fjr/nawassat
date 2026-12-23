@@ -9438,3 +9438,87 @@ video {
     scroll-behavior: auto !important;
   }
 }
+
+/* Elastic symbol guide: keep controls out of the card's reading area. */
+#app .symbol-carousel-controls {
+  position: static;
+  inset: auto;
+  top: auto;
+  height: auto;
+  margin: 0 2px -2px;
+  padding: 0;
+  justify-content: flex-end;
+  transform: none;
+  pointer-events: auto;
+}
+
+#app .symbol-carousel-controls button {
+  width: 40px;
+  height: 40px;
+}
+
+#app .symbol-carousel-viewport {
+  padding: 2px 2px 12px;
+}
+
+#app .symbol-card-grid .symbol-physics-card {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#app .symbol-card-meaning,
+#app .symbol-card-condition {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+}
+
+#app .symbol-card-law {
+  min-width: 0;
+}
+
+#app .symbol-card-law h5 {
+  margin: 0 0 7px;
+  line-height: 1.55;
+}
+
+#app .symbol-card-condition {
+  line-height: 1.7;
+}
+
+#app .symbol-card-equation {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+}
+
+#app .symbol-card-equation .katex-display {
+  margin: 0;
+}
+
+@media (max-width: 650px) {
+  #app .symbol-guide-heading {
+    align-items: flex-start;
+  }
+
+  #app .symbol-guide-heading h4 {
+    line-height: 1.5;
+  }
+
+  #app .symbol-card-grid .symbol-physics-card {
+    flex-basis: var(--carousel-card-width, var(--carousel-slide-width, 100%));
+    width: var(--carousel-card-width, var(--carousel-slide-width, 100%));
+  }
+
+  #app .law-physics-card .symbol-card-equation {
+    min-height: 0;
+    padding: 8px 4px;
+  }
+
+  #app .symbol-card-meaning {
+    min-height: 0;
+    font-size: .9rem;
+    line-height: 1.75;
+  }
+}
