@@ -557,12 +557,12 @@ scene.environmentIntensity = 0.68;
 scene.fog.color.set(COSMIC_VISUAL_THEME.fog);
 studioFloor = createStudioFloor({
   color: '#090B16',
-  width: 220,
-  depth: 180,
+  width: 36,
+  depth: 36,
 });
 scene.add(studioFloor);
 
-const cosmicGrid = new THREE.GridHelper(220, 44, '#9EB5D8', '#273858');
+const cosmicGrid = new THREE.GridHelper(36, 18, '#9EB5D8', '#273858');
 cosmicGrid.name = 'fixed-cosmic-floor-grid';
 cosmicGrid.position.y = STUDIO_FLOOR_Y + 0.015;
 cosmicGrid.material.transparent = true;
