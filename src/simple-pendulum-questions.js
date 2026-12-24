@@ -99,7 +99,7 @@ export const simpleProblemSections = [
         answer: [
           {
             type: 'data',
-            latex: 'm=0.1\\,\\mathrm{kg},\\qquad L=0.40\\,\\mathrm{m},\\qquad v=2\\,\\mathrm{m\\,s^{-1}},\\qquad g=10\\,\\mathrm{m\\,s^{-2}}',
+            latex: '\\begin{aligned}m&=0.1\\,\\mathrm{kg},\\qquad L&=0.40\\,\\mathrm{m}\\\\v&=2\\,\\mathrm{m\\,s^{-1}},\\qquad g&=10\\,\\mathrm{m\\,s^{-2}}\\end{aligned}',
           },
           {
             type: 'workedCase',
@@ -164,7 +164,7 @@ export const simpleProblemSections = [
             type: 'workedCase',
             title: 'المطلوب 3 — علاقة سرعة الكرة عند الشاقول',
             steps: [
-              { step: '1', text: 'نطبق انحفاظ الطاقة بين موضع التحرير والموضع الشاقولي', latex: 'mgL(1-\\cos\\theta_{\\max})=\\frac12mv^2\\quad\\Rightarrow\\quad v=\\sqrt{2gL(1-\\cos\\theta_{\\max})}' },
+              { step: '1', text: 'نطبق انحفاظ الطاقة بين موضع التحرير والموضع الشاقولي', latex: '\\begin{aligned}mgL(1-\\cos\\theta_{\\max})&=\\frac12mv^2\\\\&\\Rightarrow\\quad v=\\sqrt{2gL(1-\\cos\\theta_{\\max})}\\end{aligned}' },
             ],
           },
           {

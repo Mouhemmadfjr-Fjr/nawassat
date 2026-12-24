@@ -62,7 +62,7 @@ const allTorsionProblemSections = [
         answer: [
           {
             type: 'data',
-            latex: 'M_1=0.12\\,\\mathrm{kg},\\quad R=0.05\\,\\mathrm{m},\\quad M_2=0.012\\,\\mathrm{kg},\\quad L=0.10\\,\\mathrm{m},\\quad m=0.05\\,\\mathrm{kg},\\quad r=0.02\\,\\mathrm{m}',
+            latex: '\\begin{aligned}M_1&=0.12\\,\\mathrm{kg},\\quad R&=0.05\\,\\mathrm{m}\\\\M_2&=0.012\\,\\mathrm{kg},\\quad L&=0.10\\,\\mathrm{m}\\\\m&=0.05\\,\\mathrm{kg},\\quad r&=0.02\\,\\mathrm{m}\\end{aligned}',
           },
           {
             type: 'workedCase',
@@ -110,7 +110,7 @@ const allTorsionProblemSections = [
             title: 'المطلوب 1 — عزم العطالة والدور',
             steps: [
               { step: '1', text: 'نحسب عزم عطالة كل كتلة حول محور الفتل، ثم نجمعهما', latex: 'I_\\Delta=2m\\left(\\frac{L}{2}\\right)^2=2(0.05)(0.5)^2=0.025\\,\\mathrm{kg\\,m^2}' },
-              { step: '2', text: 'النبض الخاص والدور الخاص', latex: '\\omega_0=\\sqrt{\\frac{K}{I_\\Delta}}=2\\,\\mathrm{rad/s},\\qquad \\boxed{T_0=\\frac{2\\pi}{\\omega_0}=\\pi\\,\\mathrm{s}}' },
+              { step: '2', text: 'النبض الخاص والدور الخاص', latex: '\\begin{aligned}\\omega_0&=\\sqrt{\\frac{K}{I_\\Delta}}=2\\,\\mathrm{rad/s}\\\\&\\boxed{T_0=\\frac{2\\pi}{\\omega_0}=\\pi\\,\\mathrm{s}}\\end{aligned}' },
             ],
           },
           {

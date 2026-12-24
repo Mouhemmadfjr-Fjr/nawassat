@@ -14,25 +14,25 @@ export const compoundProblemSections = [
           'احسب السرعة الزاوية وسرعة الكتلة النقطية عند مرور الجملة بوضع التوازن.',
         ],
         answer: [
-          { type: 'data', latex: 'm=\\frac{7}{10}\\,\\mathrm{kg},\\qquad d=\\frac{24}{35}\\,\\mathrm{m},\\qquad I_\\Delta=\\frac{48}{125}\\,\\mathrm{kg\\,m^2}' },
+          { type: 'data', latex: '\\begin{aligned}m&=\\frac{7}{10}\\,\\mathrm{kg}\\\\d&=\\frac{24}{35}\\,\\mathrm{m}\\\\I_\\Delta&=\\frac{48}{125}\\,\\mathrm{kg\\,m^2}\\end{aligned}' },
           {
             type: 'workedCase',
             title: 'كتلة الجملة ومركز العطالة وعزم العطالة',
             steps: [
-              { step: '1', text: 'القانون: نجمع الكتل، ونحسب مركز العطالة بمتوسط موزون للمواضع، ثم نجمع عزمي الساق والكتلة النقطية. مركز الساق يبعد L/2 عن المحور.', latex: 'm=M+m\\prime,\\qquad d=\\frac{M(L/2)+m\\prime r\\prime}{m},\\qquad I_\\Delta=\\frac13ML^2+m\\prime r\\prime^2' },
-              { step: '2', text: 'التعويض: نحوّل المعطيات العشرية إلى كسور ونضعها في القوانين السابقة.', latex: 'm=\\frac25+\\frac3{10},\\qquad d=\\frac{\\frac25\\frac35+\\frac3{10}\\frac45}{\\frac25+\\frac3{10}},\\qquad I_\\Delta=\\frac13\\frac25\\left(\\frac65\\right)^2+\\frac3{10}\\left(\\frac45\\right)^2' },
-              { step: '3', text: 'الاختزال: نجمع البسوط ونبسط كل كسر إلى أبسط صورة.', latex: 'm=\\frac7{10},\\qquad d=\\frac{\\frac6{25}+\\frac6{25}}{\\frac7{10}}=\\frac{12}{25}\\times\\frac{10}{7}=\\frac{24}{35},\\qquad I_\\Delta=\\frac{24}{125}+\\frac{24}{125}=\\frac{48}{125}' },
-              { step: '4', text: 'الناتج النهائي للكتلة وبعد مركز العطالة وعزم العطالة.', latex: '\\boxed{m=\\frac{7}{10}\\,\\mathrm{kg}},\\qquad \\boxed{d=\\frac{24}{35}\\,\\mathrm{m}},\\qquad \\boxed{I_\\Delta=\\frac{48}{125}\\,\\mathrm{kg\\,m^2}}' },
+              { step: '1', text: 'القانون: نجمع الكتل، ونحسب مركز العطالة بمتوسط موزون للمواضع، ثم نجمع عزمي الساق والكتلة النقطية. مركز الساق يبعد L/2 عن المحور.', latex: '\\begin{aligned}m&=M+m\\prime\\\\d&=\\frac{M(L/2)+m\\prime r\\prime}{m}\\\\I_\\Delta&=\\frac13ML^2+m\\prime r\\prime^2\\end{aligned}' },
+              { step: '2', text: 'التعويض: نحوّل المعطيات العشرية إلى كسور ونضعها في القوانين السابقة.', latex: '\\begin{aligned}m&=\\frac25+\\frac3{10}\\\\d&=\\frac{\\frac25\\frac35+\\frac3{10}\\frac45}{\\frac25+\\frac3{10}}\\\\I_\\Delta&=\\frac13\\frac25\\left(\\frac65\\right)^2+\\frac3{10}\\left(\\frac45\\right)^2\\end{aligned}' },
+              { step: '3', text: 'الاختزال: نجمع البسوط ونبسط كل كسر إلى أبسط صورة.', latex: '\\begin{aligned}m&=\\frac7{10}\\\\d&=\\frac{\\frac6{25}+\\frac6{25}}{\\frac7{10}}=\\frac{12}{25}\\times\\frac{10}{7}=\\frac{24}{35}\\\\I_\\Delta&=\\frac{24}{125}+\\frac{24}{125}=\\frac{48}{125}\\end{aligned}' },
+              { step: '4', text: 'الناتج النهائي للكتلة وبعد مركز العطالة وعزم العطالة.', latex: '\\begin{aligned}&\\boxed{m=\\frac{7}{10}\\,\\mathrm{kg}}\\\\&\\boxed{d=\\frac{24}{35}\\,\\mathrm{m}}\\\\&\\boxed{I_\\Delta=\\frac{48}{125}\\,\\mathrm{kg\\,m^2}}\\end{aligned}' },
             ],
           },
           {
             type: 'workedCase',
             title: 'الدور الخاص والطول المكافئ',
             steps: [
-              { step: '1', text: 'القانون: دور النواس المركب للسعات الصغيرة. ولإيجاد الطول المكافئ نساوي دور النواس البسيط بدور المركب؛ بمساواة صيغتي T² وإلغاء العامل المشترك 4π²/g نحصل على L_eq=I/(md).', latex: 'T_0=2\\pi\\sqrt{\\frac{I_\\Delta}{mgd}},\\qquad \\frac{4\\pi^2L_{eq}}{g}=\\frac{4\\pi^2I_\\Delta}{mgd}\\Rightarrow L_{eq}=\\frac{I_\\Delta}{md}' },
-              { step: '2', text: 'التعويض: نستخدم القيم الكسرية المحسوبة للكتلة وعزم العطالة وبعد مركز العطالة.', latex: 'T_0=2\\pi\\sqrt{\\frac{\\frac{48}{125}}{\\frac7{10}(10)(\\frac{24}{35})}},\\qquad L_{eq}=\\frac{\\frac{48}{125}}{\\frac7{10}\\frac{24}{35}}' },
-              { step: '3', text: 'الاختزال: نبسط ما تحت الجذر ونختزل كسر الطول المكافئ.', latex: 'T_0=2\\pi\\sqrt{\\frac2{25}},\\qquad L_{eq}=\\frac{48}{125}\\times\\frac{25}{12}=\\frac45' },
-              { step: '4', text: 'الناتج الدقيق دون تقريب عشري.', latex: '\\boxed{T_0=\\frac{2\\pi\\sqrt2}{5}\\,\\mathrm{s}},\\qquad \\boxed{L_{eq}=\\frac45\\,\\mathrm{m}}' },
+              { step: '1', text: 'القانون: دور النواس المركب للسعات الصغيرة. ولإيجاد الطول المكافئ نساوي دور النواس البسيط بدور المركب؛ بمساواة صيغتي T² وإلغاء العامل المشترك 4π²/g نحصل على L_eq=I/(md).', latex: '\\begin{aligned}T_0&=2\\pi\\sqrt{\\frac{I_\\Delta}{mgd}}\\\\\\frac{4\\pi^2L_{eq}}{g}&=\\frac{4\\pi^2I_\\Delta}{mgd}\\Rightarrow L_{eq}=\\frac{I_\\Delta}{md}\\end{aligned}' },
+              { step: '2', text: 'التعويض: نستخدم القيم الكسرية المحسوبة للكتلة وعزم العطالة وبعد مركز العطالة.', latex: '\\begin{aligned}T_0&=2\\pi\\sqrt{\\frac{\\frac{48}{125}}{\\frac7{10}(10)(\\frac{24}{35})}}\\\\L_{eq}&=\\frac{\\frac{48}{125}}{\\frac7{10}\\frac{24}{35}}\\end{aligned}' },
+              { step: '3', text: 'الاختزال: نبسط ما تحت الجذر ونختزل كسر الطول المكافئ.', latex: '\\begin{aligned}T_0&=2\\pi\\sqrt{\\frac2{25}}\\\\L_{eq}&=\\frac{48}{125}\\times\\frac{25}{12}=\\frac45\\end{aligned}' },
+              { step: '4', text: 'الناتج الدقيق دون تقريب عشري.', latex: '\\begin{aligned}&\\boxed{T_0=\\frac{2\\pi\\sqrt2}{5}\\,\\mathrm{s}}\\\\&\\boxed{L_{eq}=\\frac45\\,\\mathrm{m}}\\end{aligned}' },
             ],
           },
           {
@@ -42,7 +42,7 @@ export const compoundProblemSections = [
               { step: '1', text: 'القانون: من انحفاظ الطاقة، نقصان طاقة الوضع بين زاوية التحرير والشاقول يساوي طاقة الحركة الدورانية عند الشاقول. تبدأ الجملة من السكون ونختار الشاقول مرجعاً لطاقة الوضع.', latex: 'mgd(1-\\cos\\theta_0)=\\frac12I_\\Delta\\omega^2' },
               { step: '2', text: 'التعويض: نضع m=7/10 kg وd=24/35 m وIΔ=48/125 kg·m² وθ₀=π/3؛ كما أن cos(π/3)=1/2.', latex: '\\frac7{10}(10)\\frac{24}{35}\\left(1-\\frac12\\right)=\\frac12\\frac{48}{125}\\omega^2' },
               { step: '3', text: 'الاختزال: الطرف الأيسر يساوي 12/5 J. بحل المعادلة من أجل ω² نحصل على 25/2 rad²/s².', latex: '\\frac{12}{5}=\\frac{24}{125}\\omega^2\\Rightarrow\\omega^2=\\frac{12}{5}\\frac{125}{24}=\\frac{25}{2}' },
-              { step: '4', text: 'الناتج: نأخذ الجذر الموجب لمقدار السرعة. وللسرعة الخطية نستخدم v=ωr لأن النقطة تدور حول محور ثابت، ونأخذ بعدها r′=4/5 m لا بعد مركز العطالة.', latex: '\\boxed{\\omega=\\frac{5\\sqrt2}{2}\\,\\mathrm{rad\\,s^{-1}}},\\qquad v_{m\\prime}=\\frac{5\\sqrt2}{2}\\frac45=\\boxed{2\\sqrt2\\,\\mathrm{m\\,s^{-1}}}' },
+              { step: '4', text: 'الناتج: نأخذ الجذر الموجب لمقدار السرعة. وللسرعة الخطية نستخدم v=ωr لأن النقطة تدور حول محور ثابت، ونأخذ بعدها r′=4/5 m لا بعد مركز العطالة.', latex: '\\begin{aligned}&\\boxed{\\omega=\\frac{5\\sqrt2}{2}\\,\\mathrm{rad\\,s^{-1}}}\\\\v_{m\\prime}&=\\frac{5\\sqrt2}{2}\\frac45=\\boxed{2\\sqrt2\\,\\mathrm{m\\,s^{-1}}}\\end{aligned}' },
             ],
           },
         ],

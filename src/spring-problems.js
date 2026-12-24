@@ -15,7 +15,7 @@ export const springProblemSections = [
         answer: [
           {
             type: 'data',
-            latex: '\\begin{gathered}k=50\\,\\mathrm{N\\,m^{-1}},\\qquad m=2\\,\\mathrm{kg}\\\\\\pi^2=10,\\qquad m\\prime=9m,\\qquad x=2\\,\\mathrm{cm}=2\\times10^{-2}\\,\\mathrm{m}\\end{gathered}',
+            latex: '\\begin{aligned}k&=50\\,\\mathrm{N\\,m^{-1}},\\qquad m&=2\\,\\mathrm{kg}\\\\\\pi^2&=10,\\qquad m\\prime&=9m,\\qquad x&=2\\,\\mathrm{cm}=2\\times10^{-2}\\,\\mathrm{m}\\end{aligned}',
           },
           {
             type: 'workedCase',

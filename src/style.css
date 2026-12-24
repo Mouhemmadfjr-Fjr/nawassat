@@ -10340,11 +10340,170 @@ video {
   .spring-qa-problem-statement-math .katex-display .katex,
   .spring-qa-equation .katex-display .katex,
   .spring-qa-law .katex-display .katex {
-    font-size: .92em;
+    font-size: .9em;
   }
 
   .spring-qa-data {
     padding: 8px 10px;
+  }
+
+  /* Problem panels use a single reading card on phones; nested solution boxes
+     stay transparent and cannot consume horizontal space. */
+  #below-stage-blocks .spring-qa-group,
+  #below-stage-blocks .spring-qa-group-content,
+  #below-stage-blocks .spring-qa-category,
+  #below-stage-blocks .spring-qa-list,
+  #below-stage-blocks .spring-qa-problem-item,
+  #below-stage-blocks .spring-qa-question-header,
+  #below-stage-blocks .spring-qa-problem-title,
+  #below-stage-blocks .spring-qa-problem-statement,
+  #below-stage-blocks .spring-qa-problem-statement-layout,
+  #below-stage-blocks .spring-qa-problem-statement-content,
+  #below-stage-blocks .spring-qa-problem-illustration,
+  #below-stage-blocks .spring-qa-problem-plan,
+  #below-stage-blocks .spring-qa-problem-plan-row,
+  #below-stage-blocks .spring-qa-problem-requirements,
+  #below-stage-blocks .spring-qa-problem-requirements li,
+  #below-stage-blocks .spring-qa-answer,
+  #below-stage-blocks .spring-qa-data,
+  #below-stage-blocks .spring-qa-state,
+  #below-stage-blocks .spring-qa-worked-case,
+  #below-stage-blocks .spring-qa-worked-case-title,
+  #below-stage-blocks .spring-qa-steps,
+  #below-stage-blocks .spring-qa-step,
+  #below-stage-blocks .spring-qa-step-number,
+  #below-stage-blocks .spring-qa-step-content,
+  #below-stage-blocks .spring-qa-step-description,
+  #below-stage-blocks .spring-qa-tree,
+  #below-stage-blocks .spring-qa-tree-branches,
+  #below-stage-blocks .spring-qa-tree-root,
+  #below-stage-blocks .spring-qa-tree-branch,
+  #below-stage-blocks .spring-qa-tree-branch li {
+    min-width: 0;
+    max-width: 100%;
+    margin-inline: 0;
+  }
+
+  #below-stage-blocks .spring-qa-group,
+  #below-stage-blocks .spring-qa-group-content,
+  #below-stage-blocks .spring-qa-category,
+  #below-stage-blocks .spring-qa-list {
+    width: 100%;
+    padding-inline: 0;
+  }
+
+  #below-stage-blocks .spring-qa-group {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  #below-stage-blocks .spring-qa-problem-item {
+    width: 100%;
+    padding-inline: 10px;
+  }
+
+  #below-stage-blocks .spring-qa-problem-item .spring-qa-question-header::before {
+    display: none;
+  }
+
+  #below-stage-blocks .spring-qa-problem-statement,
+  #below-stage-blocks .spring-qa-problem-plan,
+  #below-stage-blocks .spring-qa-problem-requirements,
+  #below-stage-blocks .spring-qa-answer,
+  #below-stage-blocks .spring-qa-data,
+  #below-stage-blocks .spring-qa-state,
+  #below-stage-blocks .spring-qa-worked-case,
+  #below-stage-blocks .spring-qa-steps,
+  #below-stage-blocks .spring-qa-tree,
+  #below-stage-blocks .spring-qa-tree-root,
+  #below-stage-blocks .spring-qa-tree-branch,
+  #below-stage-blocks .spring-qa-tree-branch li {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    padding-inline: 0;
+    margin-inline: 0;
+  }
+
+  #below-stage-blocks .spring-qa-category + .spring-qa-category,
+  #below-stage-blocks .spring-qa-problem-statement,
+  #below-stage-blocks .spring-qa-problem-plan,
+  #below-stage-blocks .spring-qa-problem-requirements,
+  #below-stage-blocks .spring-qa-answer,
+  #below-stage-blocks .spring-qa-worked-case,
+  #below-stage-blocks .spring-qa-steps {
+    padding-block: 4px;
+  }
+
+  #below-stage-blocks .spring-qa-problem-statement-layout,
+  #below-stage-blocks .spring-qa-problem-statement-content,
+  #below-stage-blocks .spring-qa-problem-plan-row,
+  #below-stage-blocks .spring-qa-problem-requirements ol,
+  #below-stage-blocks .spring-qa-answer,
+  #below-stage-blocks .spring-qa-data,
+  #below-stage-blocks .spring-qa-worked-case,
+  #below-stage-blocks .spring-qa-steps,
+  #below-stage-blocks .spring-qa-step,
+  #below-stage-blocks .spring-qa-step-content,
+  #below-stage-blocks .spring-qa-step-description,
+  #below-stage-blocks .spring-qa-tree-branch,
+  #below-stage-blocks .spring-qa-tree-branch li {
+    width: 100%;
+    min-width: 0;
+  }
+
+  #below-stage-blocks .spring-qa-step {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  #below-stage-blocks .spring-qa-step-number {
+    align-self: flex-start;
+  }
+
+  #below-stage-blocks .spring-qa-step-description,
+  #below-stage-blocks .spring-qa-answer-text,
+  #below-stage-blocks .spring-qa-problem-statement p,
+  #below-stage-blocks .spring-qa-problem-requirements li,
+  #below-stage-blocks .spring-qa-tree-branch li {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px;
+    line-height: 1.7;
+  }
+
+  #below-stage-blocks .spring-qa-step-math,
+  #below-stage-blocks .spring-qa-data-math,
+  #below-stage-blocks .spring-qa-summary-math,
+  #below-stage-blocks .spring-qa-problem-plan-math,
+  #below-stage-blocks .spring-qa-problem-statement-math,
+  #below-stage-blocks .spring-qa-tree-root-math,
+  #below-stage-blocks .spring-qa-tree-step-math {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    direction: ltr;
+    unicode-bidi: isolate;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    -ms-overflow-style: auto;
+  }
+
+  #below-stage-blocks .spring-qa-step-math::-webkit-scrollbar,
+  #below-stage-blocks .spring-qa-data-math::-webkit-scrollbar,
+  #below-stage-blocks .spring-qa-summary-math::-webkit-scrollbar,
+  #below-stage-blocks .spring-qa-problem-plan-math::-webkit-scrollbar,
+  #below-stage-blocks .spring-qa-problem-statement-math::-webkit-scrollbar,
+  #below-stage-blocks .spring-qa-tree-root-math::-webkit-scrollbar,
+  #below-stage-blocks .spring-qa-tree-step-math::-webkit-scrollbar {
+    display: block;
+    height: 4px;
   }
 
   /* ---------- Access-code dialog: dark theme + comfortable touch targets ---------- */
