@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 const UP = new THREE.Vector3(0, 1, 0);
+export const STUDIO_FLOOR_Y = 0.25;
 
 export const COLORS = Object.freeze({
   weight: '#d97706',
@@ -17,34 +18,34 @@ export const COLORS = Object.freeze({
 export function createMaterial(color, options = {}) {
   return new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.48,
-    metalness: 0.2,
+    roughness: 0.52,
+    metalness: 0.12,
     envMapIntensity: 1,
     ...options,
   });
 }
 
-/** Polished metal that relies on the scene environment map for reflections. */
+/** Satin metal with restrained highlights for the neutral studio environment. */
 export function createMetalMaterial(color, options = {}) {
-  const { roughness = 0.26, metalness = 1, ...rest } = options;
+  const { roughness = 0.36, metalness = 0.78, ...rest } = options;
   return new THREE.MeshPhysicalMaterial({
     color,
     roughness,
     metalness,
-    envMapIntensity: 1.35,
-    clearcoat: 0.18,
-    clearcoatRoughness: 0.32,
+    envMapIntensity: 1.1,
+    clearcoat: 0.1,
+    clearcoatRoughness: 0.4,
     ...rest,
   });
 }
 
-/** Painted or lacquered surface: adds a thin clear coat over the base colour. */
+/** Painted or lacquered surface with a soft, controlled clear coat. */
 export function createGlossMaterial(color, options = {}) {
   const {
-    roughness = 0.32,
-    metalness = 0.18,
-    clearcoat = 0.9,
-    clearcoatRoughness = 0.18,
+    roughness = 0.38,
+    metalness = 0.08,
+    clearcoat = 0.38,
+    clearcoatRoughness = 0.3,
     ...rest
   } = options;
   return new THREE.MeshPhysicalMaterial({
@@ -53,9 +54,22 @@ export function createGlossMaterial(color, options = {}) {
     metalness,
     clearcoat,
     clearcoatRoughness,
-    envMapIntensity: 1.15,
+    envMapIntensity: 1.1,
     ...rest,
   });
+}
+
+export function createStudioFloor({ color = '#e6e4dd', width = 140, depth = 60 } = {}) {
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, depth),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0 }),
+  );
+  floor.name = 'studio-floor';
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = STUDIO_FLOOR_Y;
+  floor.receiveShadow = true;
+  floor.castShadow = false;
+  return floor;
 }
 
 function seededRandom(seed) {
@@ -196,6 +210,26 @@ export function createContactShadow({ width = 2.4, depth = 2, opacity = 0.28 } =
   mesh.renderOrder = 3;
   mesh.userData.baseOpacity = opacity;
   return mesh;
+}
+
+export function createPivotBearing({ radius = 0.12, color = '#5d6d73', metalness = 0.72 } = {}) {
+  const group = new THREE.Group();
+  const outer = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, radius * 0.42, 32),
+    createMetalMaterial(color, { roughness: 0.32, metalness }),
+  );
+  outer.rotation.x = Math.PI / 2;
+  outer.castShadow = true;
+  outer.receiveShadow = true;
+  const inner = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.46, radius * 0.46, radius * 0.48, 24),
+    createMetalMaterial('#d1d5db', { roughness: 0.22, metalness: 0.88 }),
+  );
+  inner.rotation.x = Math.PI / 2;
+  inner.castShadow = true;
+  inner.receiveShadow = true;
+  group.add(outer, inner);
+  return group;
 }
 
 export function createForceArrow(color, radius = 0.035) {

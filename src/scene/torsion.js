@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G, torsionState } from '../physics.js';
+import { PENDULUM_VISUAL_GUIDE } from '../pendulum-visual.js';
 import {
   COLORS,
   createArcArrow,
@@ -20,24 +21,35 @@ export function createTorsionPendulum(xStage = -1.9) {
   const group = new THREE.Group();
   group.position.x = xStage;
   const scale = 4.4;
+  const visual = PENDULUM_VISUAL_GUIDE.torsion;
   const ceilingY = 2.45;
   const rotorY = 0.62;
   let time = 0;
   const rodLength = () => scale * params.L;
-  const frameMaterial = createGlossMaterial('#385348', { roughness: 0.42, metalness: 0.4, clearcoat: 0.45 });
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, 0.3), frameMaterial);
+  const frameMaterial = createGlossMaterial(visual.frameColor, { roughness: 0.44, metalness: 0.18, clearcoat: 0.18 });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.13, 0.3), frameMaterial);
   beam.position.y = ceilingY;
+  beam.castShadow = true;
+  beam.receiveShadow = true;
+  const supportLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.24), frameMaterial);
+  supportLeft.position.set(-1.05, ceilingY - 0.22, 0);
+  supportLeft.castShadow = true;
+  supportLeft.receiveShadow = true;
+  const supportRight = supportLeft.clone();
+  supportRight.position.x = 1.05;
+  const clamp = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 24), createMetalMaterial('#8a9592', { roughness: 0.28, metalness: 0.62 }));
+  clamp.position.set(0, ceilingY - 0.1, 0);
   const ceilingCable = new THREE.Mesh(
     new THREE.CylinderGeometry(0.018, 0.018, 2.33, 12),
-    createMetalMaterial('#6b7772', { roughness: 0.38 }),
+    createMetalMaterial('#8b969a', { roughness: 0.35, metalness: 0.55 }),
   );
   ceilingCable.position.set(0, 3.615, 0);
   const ceilingPlate = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20),
-    createMetalMaterial('#8d9691', { roughness: 0.3 }),
+    new THREE.CylinderGeometry(0.18, 0.18, 0.06, 24),
+    createMetalMaterial('#9aa5a2', { roughness: 0.28, metalness: 0.52 }),
   );
   ceilingPlate.position.set(0, 4.75, 0);
-  group.add(beam, ceilingCable, ceilingPlate);
+  group.add(beam, supportLeft, supportRight, clamp, ceilingCable, ceilingPlate);
 
   const rotor = new THREE.Group();
   rotor.position.y = rotorY;
@@ -76,16 +88,19 @@ export function createTorsionPendulum(xStage = -1.9) {
 
   const rod = new THREE.Mesh(
     new THREE.CylinderGeometry(0.058, 0.058, 1, 24),
-    createMetalMaterial('#c08a3e', { roughness: 0.26, metalness: 1 }),
+    createMetalMaterial('#ac8451', { roughness: 0.35, metalness: 0.82 }),
   );
   rod.rotation.z = Math.PI / 2;
   rod.userData.torsionPart = 'rod';
   rotor.add(rod);
-  const endMasses = [new THREE.Mesh(
-    new THREE.SphereGeometry(1, 24, 18),
-    createGlossMaterial('#0f766e', { roughness: 0.2, metalness: 0.35, clearcoat: 0.9 }),
-  )];
-  const secondMass = endMasses[0].clone();
+  const massGeometry = new THREE.CylinderGeometry(0.78, 0.84, 0.72, 28);
+  const massMaterial = createMetalMaterial(visual.bodyColor, { roughness: 0.3, metalness: 0.28, clearcoat: 0.16, clearcoatRoughness: 0.22 });
+  const endMasses = [new THREE.Mesh(massGeometry, massMaterial)];
+  const secondMass = new THREE.Mesh(massGeometry.clone(), massMaterial.clone());
+  endMasses[0].castShadow = true;
+  endMasses[0].receiveShadow = true;
+  secondMass.castShadow = true;
+  secondMass.receiveShadow = true;
   endMasses[0].userData.torsionPart = 'mass';
   secondMass.userData.torsionPart = 'mass';
   rotor.add(...endMasses, secondMass);
@@ -96,7 +111,7 @@ export function createTorsionPendulum(xStage = -1.9) {
   rotor.add(spindle);
   const index = new THREE.Mesh(
     new THREE.SphereGeometry(0.055, 14, 12),
-    createGlossMaterial(COLORS.restoring, { roughness: 0.22, clearcoat: 0.8 }),
+    createGlossMaterial(COLORS.restoring, { roughness: 0.38, metalness: 0.05, clearcoat: 0.28, clearcoatRoughness: 0.34 }),
   );
   index.position.set(rodLength() / 2, 0.035, 0);
   rotor.add(index);

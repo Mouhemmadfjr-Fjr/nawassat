@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G, springFresnel, springState, springX0 } from '../physics.js';
+import { PENDULUM_VISUAL_GUIDE } from '../pendulum-visual.js';
 import {
   COLORS,
   createArcArrow,
@@ -49,20 +50,29 @@ export function createSpringPendulum(xStage = -5.7) {
   let time = 0;
   let helixLength = 0;
 
-  const frameMaterial = createGlossMaterial('#385348', { roughness: 0.42, metalness: 0.4, clearcoat: 0.45 });
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.15, 0.52), frameMaterial);
+  const visual = PENDULUM_VISUAL_GUIDE.spring;
+  const frameMaterial = createGlossMaterial(visual.frameColor, { roughness: 0.44, metalness: 0.18, clearcoat: 0.18 });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.12, 0.42), frameMaterial);
   beam.position.set(0, top, 0);
+  beam.castShadow = true;
+  beam.receiveShadow = true;
+  const supportPostLeft = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.36), frameMaterial);
+  supportPostLeft.position.set(-0.86, top - 0.22, 0);
+  const supportPostRight = supportPostLeft.clone();
+  supportPostRight.position.x = 0.86;
+  const clampBlock = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.18, 0.2), createMetalMaterial('#6e7f86', { roughness: 0.32, metalness: 0.58 }));
+  clampBlock.position.set(0, top - 0.15, 0);
   const ceilingAnchor = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.055, 0.055, 2.33, 16),
-    createMetalMaterial('#6b7772', { roughness: 0.34 }),
+    new THREE.CylinderGeometry(0.04, 0.04, 2.33, 16),
+    createMetalMaterial('#7f8a8e', { roughness: 0.34, metalness: 0.45 }),
   );
   ceilingAnchor.position.set(0, 3.615, 0);
   const ceilingPlate = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.19, 0.19, 0.06, 24),
-    createMetalMaterial('#8d9691', { roughness: 0.3 }),
+    new THREE.CylinderGeometry(0.2, 0.2, 0.06, 28),
+    createMetalMaterial('#98a3a0', { roughness: 0.28, metalness: 0.5 }),
   );
   ceilingPlate.position.set(0, 4.75, 0);
-  group.add(beam, ceilingAnchor, ceilingPlate);
+  group.add(beam, supportPostLeft, supportPostRight, clampBlock, ceilingAnchor, ceilingPlate);
   const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.3), createMetalMaterial('#8d9691', { roughness: 0.36 }));
   hanger.position.set(0, top - 0.13, 0);
   group.add(hanger);
@@ -78,18 +88,41 @@ export function createSpringPendulum(xStage = -5.7) {
   originLabel.position.set(0.76, equilibriumY + 0.13, 0.12);
   group.add(originLabel);
 
-  const mass = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 32, 24),
-    createGlossMaterial('#0ea5e9', {
-      metalness: 0.45,
-      roughness: 0.16,
-      clearcoat: 1,
-      clearcoatRoughness: 0.1,
+  const mass = new THREE.Group();
+  const massBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.84, 0.9, 1.35, 32),
+    createMetalMaterial(visual.bodyColor, {
+      metalness: 0.46,
+      roughness: 0.26,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.24,
     }),
   );
+  massBody.position.y = -0.12;
+  massBody.castShadow = true;
+  massBody.receiveShadow = true;
+  mass.add(massBody);
+  const massCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.84, 0.28, 32),
+    createMetalMaterial('#aeb7bc', { roughness: 0.22, metalness: 0.82 }),
+  );
+  massCap.position.y = 0.66;
+  massCap.castShadow = true;
+  massCap.receiveShadow = true;
+  mass.add(massCap);
+  const hookRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.2, 0.045, 14, 28),
+    createMetalMaterial('#c7ced2', { roughness: 0.24, metalness: 0.86 }),
+  );
+  hookRing.position.y = 0.95;
+  hookRing.rotation.x = Math.PI / 2;
+  hookRing.castShadow = true;
+  mass.add(hookRing);
+  mass.userData.bodyMesh = massBody;
   group.add(mass);
+  group.userData.body = mass;
   const springPosition = new THREE.Vector3();
-  const springMaterial = createMetalMaterial('#5c7f92', { roughness: 0.2 });
+  const springMaterial = createMetalMaterial(visual.accentColor, { roughness: 0.32, metalness: 0.72 });
   const helixReferenceLength = 0.8;
   let spring = createHelix(helixReferenceLength, { material: springMaterial });
   group.add(spring);

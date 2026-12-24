@@ -6,6 +6,7 @@ import {
   simpleObservables,
   stepPendulumRK4,
 } from '../physics.js';
+import { PENDULUM_VISUAL_GUIDE } from '../pendulum-visual.js';
 import {
   COLORS,
   createArcArrow,
@@ -15,6 +16,7 @@ import {
   createLabel,
   createMaterial,
   createMetalMaterial,
+  createPivotBearing,
   createRodBetween,
 } from './common.js';
 
@@ -30,27 +32,38 @@ export function createSimplePendulum(xStage = 1.9) {
   let time = 0;
   let numericalState = { theta: params.thetaMax, omega: 0 };
 
-  const frameMaterial = createGlossMaterial('#385348', { roughness: 0.42, metalness: 0.4, clearcoat: 0.45 });
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.15, 0.3), frameMaterial);
+  const visual = PENDULUM_VISUAL_GUIDE.simple;
+  const frameMaterial = createGlossMaterial(visual.frameColor, { roughness: 0.44, metalness: 0.18, clearcoat: 0.18 });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.28), frameMaterial);
   beam.position.copy(pivotPoint);
-  const anchor = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.08, 24), createMetalMaterial('#71717a', { roughness: 0.28 }));
+  beam.castShadow = true;
+  beam.receiveShadow = true;
+  const supportLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.24), frameMaterial);
+  supportLeft.position.set(-0.72, pivotPoint.y - 0.22, 0);
+  supportLeft.castShadow = true;
+  supportLeft.receiveShadow = true;
+  const supportRight = supportLeft.clone();
+  supportRight.position.x = 0.72;
+  const anchor = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.07, 24), createMetalMaterial('#7f8a8f', { roughness: 0.28, metalness: 0.72 }));
   anchor.position.copy(pivotPoint);
   anchor.rotation.x = Math.PI / 2;
+  const pivotBearing = createPivotBearing({ radius: 0.12, color: visual.frameColor, metalness: 0.68 });
+  pivotBearing.position.copy(pivotPoint).add(new THREE.Vector3(0, 0, 0.03));
   const ceilingCable = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.015, 0.015, 2.63, 12),
-    createMetalMaterial('#94a3b8', { roughness: 0.35 }),
+    new THREE.CylinderGeometry(0.018, 0.018, 2.63, 12),
+    createMetalMaterial('#8b969a', { roughness: 0.35, metalness: 0.55 }),
   );
   ceilingCable.position.set(0, 3.465, 0);
   const ceilingPlate = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.18, 0.05, 24),
-    createMetalMaterial('#71717a', { roughness: 0.25 }),
+    new THREE.CylinderGeometry(0.18, 0.18, 0.06, 24),
+    createMetalMaterial('#9aa5a2', { roughness: 0.28, metalness: 0.52 }),
   );
   ceilingPlate.position.set(0, 4.75, 0);
-  group.add(beam, anchor, ceilingCable, ceilingPlate);
+  group.add(beam, supportLeft, supportRight, anchor, pivotBearing, ceilingCable, ceilingPlate);
 
   // Realistic lab bob: a brass cylinder with a tapered bottom and a hook.
   const bob = new THREE.Group();
-  const brassMaterial = createMetalMaterial('#d4af37', { roughness: 0.18, metalness: 1 });
+  const brassMaterial = createMetalMaterial(visual.bodyColor, { roughness: 0.32, metalness: 0.78 });
   const bobBody = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 32), brassMaterial);
   const bobTip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.06, 32), brassMaterial);
   bobTip.position.y = -0.12;

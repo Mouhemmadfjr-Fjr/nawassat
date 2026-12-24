@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import test from 'node:test';
-import { createDashedLine } from './common.js';
+import { createDashedLine, createGlossMaterial, createMetalMaterial, createStudioFloor, STUDIO_FLOOR_Y } from './common.js';
 
 test('dashed lines resize their position buffer when the point count changes', () => {
   const line = createDashedLine([
@@ -20,4 +20,36 @@ test('dashed lines resize their position buffer when the point count changes', (
   assert.equal(line.geometry.drawRange.count, 2);
   line.geometry.dispose();
   line.material.dispose();
+});
+
+test('shared metal and lacquer materials use controlled studio reflections by default', () => {
+  const metal = createMetalMaterial('#87939a');
+  const lacquer = createGlossMaterial('#527f98');
+
+  assert.ok(metal.roughness >= 0.3 && metal.roughness <= 0.45);
+  assert.ok(metal.metalness >= 0.65 && metal.metalness < 1);
+  assert.ok(metal.clearcoat <= 0.15);
+  assert.ok(lacquer.roughness >= 0.3 && lacquer.roughness <= 0.45);
+  assert.ok(lacquer.metalness < 0.2);
+  assert.ok(lacquer.clearcoat > 0 && lacquer.clearcoat <= 0.45);
+
+  metal.dispose();
+  lacquer.dispose();
+});
+
+test('studio floor is a matte shadow-receiving plane rather than a room shell', () => {
+  const floor = createStudioFloor();
+
+  assert.ok(floor.isMesh);
+  assert.equal(floor.name, 'studio-floor');
+  assert.equal(floor.position.y, STUDIO_FLOOR_Y);
+  assert.ok(Math.abs(floor.rotation.x + Math.PI / 2) < 1e-10);
+  assert.equal(floor.receiveShadow, true);
+  assert.equal(floor.castShadow, false);
+  assert.ok(floor.material.roughness >= 0.9);
+  assert.equal(floor.material.metalness, 0);
+  assert.equal(floor.material.map, null);
+
+  floor.geometry.dispose();
+  floor.material.dispose();
 });

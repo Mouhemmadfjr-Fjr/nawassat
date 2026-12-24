@@ -8,6 +8,7 @@ import {
   largeAmplitudePeriod,
   stepPendulumRK4,
 } from '../physics.js';
+import { PENDULUM_VISUAL_GUIDE } from '../pendulum-visual.js';
 import {
   COLORS,
   createArcArrow,
@@ -18,6 +19,7 @@ import {
   createLabel,
   createMaterial,
   createMetalMaterial,
+  createPivotBearing,
   createWoodMaterial,
 } from './common.js';
 
@@ -43,18 +45,30 @@ export function createCompoundPendulum(xStage = 5.7) {
   let numericalState = { theta: params.thetaMax, omega: 0 };
   let initialPhase = 0;
   const properties = () => compoundProps(params);
+  const visual = PENDULUM_VISUAL_GUIDE.compound;
 
+  const frameMaterial = createGlossMaterial(visual.frameColor, { roughness: 0.44, metalness: 0.18, clearcoat: 0.18 });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.12, 0.3), frameMaterial);
+  beam.position.copy(pivotPoint);
+  beam.castShadow = true;
+  beam.receiveShadow = true;
+  const supportLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.24), frameMaterial);
+  supportLeft.position.set(-0.82, pivotPoint.y - 0.22, 0);
+  supportLeft.castShadow = true;
+  supportLeft.receiveShadow = true;
+  const supportRight = supportLeft.clone();
+  supportRight.position.x = 0.82;
   const ceilingCable = new THREE.Mesh(
     new THREE.CylinderGeometry(0.018, 0.018, 2.6, 12),
-    createMetalMaterial('#6b7772', { roughness: 0.38 }),
+    createMetalMaterial('#8b969a', { roughness: 0.35, metalness: 0.55 }),
   );
   ceilingCable.position.set(0, 3.45, 0);
   const ceilingPlate = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.16, 0.06, 20),
-    createMetalMaterial('#8d9691', { roughness: 0.3 }),
+    new THREE.CylinderGeometry(0.18, 0.18, 0.06, 24),
+    createMetalMaterial('#9aa5a2', { roughness: 0.28, metalness: 0.52 }),
   );
   ceilingPlate.position.set(0, 4.75, 0);
-  group.add(ceilingCable, ceilingPlate);
+  group.add(beam, supportLeft, supportRight, ceilingCable, ceilingPlate);
 
   const axis = new THREE.Mesh(
     new THREE.CylinderGeometry(0.09, 0.09, 0.58, 24),
@@ -62,7 +76,9 @@ export function createCompoundPendulum(xStage = 5.7) {
   );
   axis.rotation.x = Math.PI / 2;
   axis.position.copy(pivotPoint);
-  group.add(axis);
+  const pivotBearing = createPivotBearing({ radius: 0.15, color: visual.frameColor, metalness: 0.64 });
+  pivotBearing.position.copy(pivotPoint).add(new THREE.Vector3(0, 0, 0.04));
+  group.add(axis, pivotBearing);
 
   const rotor = new THREE.Group();
   rotor.position.copy(pivotPoint);
@@ -74,21 +90,39 @@ export function createCompoundPendulum(xStage = 5.7) {
   rod.position.y = scale * params.l * (params.f - 0.5);
   rotor.add(rod);
   const endpointMass = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 28, 20),
-    createGlossMaterial('#c2352b', { roughness: 0.24, metalness: 0.3, clearcoat: 0.9 }),
+    new THREE.CylinderGeometry(0.78, 0.84, 0.72, 28),
+    createMetalMaterial(visual.accentColor, { roughness: 0.3, metalness: 0.28, clearcoat: 0.16, clearcoatRoughness: 0.22 }),
   );
+  endpointMass.castShadow = true;
+  endpointMass.receiveShadow = true;
+  const endpointMassRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.84, 0.05, 10, 32),
+    createMetalMaterial('#d2c8bf', { roughness: 0.24, metalness: 0.78 }),
+  );
+  endpointMassRing.rotation.x = Math.PI / 2;
+  endpointMassRing.position.y = 0.32;
+  endpointMass.add(endpointMassRing);
   rotor.add(endpointMass);
   const secondMass = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 28, 20),
-    createGlossMaterial('#d84a3a', { roughness: 0.24, metalness: 0.3, clearcoat: 0.9 }),
+    new THREE.CylinderGeometry(0.78, 0.84, 0.72, 28),
+    createMetalMaterial(visual.bodyColor, { roughness: 0.3, metalness: 0.28, clearcoat: 0.16, clearcoatRoughness: 0.22 }),
   );
+  secondMass.castShadow = true;
+  secondMass.receiveShadow = true;
+  const secondMassRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.84, 0.05, 10, 32),
+    createMetalMaterial('#d2c8bf', { roughness: 0.24, metalness: 0.78 }),
+  );
+  secondMassRing.rotation.x = Math.PI / 2;
+  secondMassRing.position.y = 0.32;
+  secondMass.add(secondMassRing);
   rotor.add(secondMass);
   const firstMassLabel = createLabel('m′', { color: '#991b1b', size: 0.32 });
   const secondMassLabel = createLabel('m″', { color: '#991b1b', size: 0.32 });
   rotor.add(firstMassLabel, secondMassLabel);
   const centre = new THREE.Mesh(
     new THREE.SphereGeometry(0.075, 24, 18),
-    createMetalMaterial('#d84a3a', { roughness: 0.28, metalness: 0.5 }),
+    createMetalMaterial(visual.accentColor, { roughness: 0.36, metalness: 0.38 }),
   );
   rotor.add(centre);
   const centreLabel = createLabel('c', { color: '#b91c1c', size: 0.34 });

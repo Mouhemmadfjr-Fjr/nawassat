@@ -11,12 +11,13 @@ import { createCompoundPendulum } from './scene/compound.js';
 import { createSimplePendulum } from './scene/simple.js';
 import { createSpringPendulum } from './scene/spring.js';
 import { createTorsionPendulum } from './scene/torsion.js';
-import { createContactShadow } from './scene/common.js';
+import { createContactShadow, createStudioFloor, STUDIO_FLOOR_Y } from './scene/common.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createUI } from './ui.js';
 import { gameLevels } from './game/levels.js';
-import { createVoxelRoomAsync, disposeVoxelRoom } from './game/voxel-room.js';
+import { createLabRoomAsync, disposeLabRoom } from './game/lab-room.js';
 import { mountMobileControls } from './game/game-ui.js';
+import { cameraActionFromKeyboard, clampCameraDistance } from './scene-camera.js';
 import { gsap } from 'gsap';
 import { showPwaInstallNotice } from './pwa-install.js';
 import {
@@ -97,6 +98,7 @@ let activeMode = 'spring';
 let activeVisibleModes = Object.keys(pendulums);
 let sceneWrap;
 let scene;
+let studioFloor;
 let renderer;
 let camera;
 let orbitControls;
@@ -136,7 +138,7 @@ const walkNextTarget = new THREE.Vector3();
 const worldUp = new THREE.Vector3(0, 1, 0);
 
 function cameraFov() {
-  return window.matchMedia('(max-width: 820px)').matches ? 65 : 60;
+  return window.matchMedia('(max-width: 820px)').matches ? 68 : 58;
 }
 
 function getCameraFit(mode) {
@@ -220,7 +222,10 @@ function frontView(mode, enableFresnel = showFresnel) {
     orbitControls.maxDistance = Math.max(distance + 0.2, safeRadius);
   }
   orbitControls.target.copy(sphere.center);
-  const direction = new THREE.Vector3(0.24, 0.12, 1).normalize();
+  const isCompactViewport = window.matchMedia('(max-width: 820px)').matches;
+  const direction = isCompactViewport
+    ? new THREE.Vector3(0.12, 0.18, 1).normalize()
+    : new THREE.Vector3(0.18, 0.15, 1).normalize();
   const position = sphere.center.clone().addScaledVector(direction, distance);
   tweenCamera(position, sphere.center);
   camera.updateProjectionMatrix();
@@ -250,12 +255,13 @@ function applyRoomOpening(mode) {
   if (!rooms || !scene) return;
   gameLevels.forEach((level) => {
     const key = level.pendulumId;
-    const shouldShow = mode === 'all' ? activeVisibleModes.includes(key) : mode === key;
+    const selected = mode === 'all' ? activeVisibleModes.includes(key) : mode === key;
+    const shouldShow = walkMode && selected;
     const room = rooms[key];
     if (!shouldShow) {
       if (room) {
         scene.remove(room);
-        disposeVoxelRoom(room);
+        disposeLabRoom(room);
         delete rooms[key];
       }
       return;
@@ -266,9 +272,9 @@ function applyRoomOpening(mode) {
 }
 
 function roomIsNeeded(key) {
-  return activeMode === 'all'
+  return walkMode && (activeMode === 'all'
     ? activeVisibleModes.includes(key)
-    : activeMode === key;
+    : activeMode === key);
 }
 
 function dismissSceneRuntimeNotice(reason) {
@@ -308,10 +314,10 @@ function ensureRoom(level) {
   if (rooms?.[key] || roomLoads.has(key)) return;
   const roomLevel = levelForCamera(level, key);
   roomLevels[key] = roomLevel;
-  const loading = createVoxelRoomAsync(roomLevel)
+  const loading = createLabRoomAsync(roomLevel)
     .then((room) => {
       if (!roomIsNeeded(key)) {
-        disposeVoxelRoom(room);
+        disposeLabRoom(room);
         return null;
       }
       rooms[key] = room;
@@ -348,14 +354,12 @@ function applySceneLayout(mode) {
   Object.entries(pendulums).forEach(([key, pendulum]) => {
     const centerX = mode === 'all' ? allRoomCenters[key] : stage[key]?.x ?? 0;
     pendulum.group.position.x = centerX;
-    const room = rooms?.[key];
+    const room = walkMode ? rooms?.[key] : null;
     if (room) {
       room.position.x = centerX;
       pendulum.group.position.y = room.userData.ceilingY - PENDULUM_MOUNT_TOP;
     } else {
-      const roomLevel = roomLevels[key];
-      if (roomLevel) pendulum.group.position.y = roomLevel.room.floorY
-        + roomLevel.room.size.h - PENDULUM_MOUNT_TOP;
+      pendulum.group.position.y = stage[key]?.y ?? 0;
     }
   });
 }
@@ -374,6 +378,7 @@ function enterWalkMode(room) {
 const ui = createUI(pendulums, {
   setMode(mode, options = {}) {
     walkMode = false;
+    if (studioFloor) studioFloor.visible = true;
     if (orbitControls) orbitControls.enabled = true;
     const pad = sceneWrap?.querySelector('.voxel-mobile-pad');
     if (pad) pad.hidden = true;
@@ -401,11 +406,16 @@ const ui = createUI(pendulums, {
     walkMode = Boolean(enabled) && activeMode !== 'all';
     const pad = sceneWrap?.querySelector('.voxel-mobile-pad');
     if (pad) pad.hidden = !walkMode;
+    if (studioFloor) studioFloor.visible = !walkMode;
     if (walkMode) {
+      applyRoomOpening(activeMode);
       const room = rooms?.[activeMode];
       if (room) enterWalkMode(room);
       else if (orbitControls) orbitControls.enabled = false;
     } else {
+      movementKeys.clear();
+      applyRoomOpening(activeMode);
+      applySceneLayout(activeMode);
       orbitControls.enabled = true;
       frontView(activeMode, ui.state.showFresnel);
     }
@@ -424,17 +434,21 @@ const ui = createUI(pendulums, {
     ui?.refresh();
   },
   zoomIn() {
-    if (!camera) return;
+    if (!camera || !orbitControls) return;
     const direction = camera.position.clone().sub(orbitControls.target);
-    const distance = Math.max(direction.length() * 0.82, 2);
+    const minimum = orbitControls.minDistance || 2;
+    const maximum = orbitControls.maxDistance || 50;
+    const distance = clampCameraDistance(direction.length() * 0.82, minimum, maximum);
     camera.position.copy(orbitControls.target).add(direction.normalize().multiplyScalar(distance));
     camera.updateProjectionMatrix();
     orbitControls.update();
   },
   zoomOut() {
-    if (!camera) return;
+    if (!camera || !orbitControls) return;
     const direction = camera.position.clone().sub(orbitControls.target);
-    const distance = Math.min(direction.length() * 1.22, 50);
+    const minimum = orbitControls.minDistance || 2;
+    const maximum = orbitControls.maxDistance || 50;
+    const distance = clampCameraDistance(direction.length() * 1.22, minimum, maximum);
     camera.position.copy(orbitControls.target).add(direction.normalize().multiplyScalar(distance));
     camera.updateProjectionMatrix();
     orbitControls.update();
@@ -510,10 +524,10 @@ orbitControls.target.set(0, 0.6, 0);
 renderer.shadowMap.enabled = qualityLevel !== 'low';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.12;
 renderer.setClearColor(sceneAppearanceColors.background);
-scene.add(new THREE.HemisphereLight('#ffffff', '#a89a84', 0.55));
-const keyLight = new THREE.DirectionalLight('#fffcf5', 0.75);
+scene.add(new THREE.HemisphereLight('#f7fbff', '#b8aea0', 0.72));
+const keyLight = new THREE.DirectionalLight('#fffaf2', 0.95);
 keyLight.position.set(7, 12, 10);
 keyLight.castShadow = qualityLevel !== 'low';
 const shadowMapSize = qualityOptions[qualityLevel].shadowMapSize;
@@ -525,20 +539,27 @@ keyLight.shadow.camera.bottom = -10;
 keyLight.shadow.bias = -0.0001;
 keyLight.shadow.radius = 4;
 scene.add(keyLight);
-const fillLight = new THREE.DirectionalLight('#f0f4ff', 0.25);
+const fillLight = new THREE.DirectionalLight('#e8f1f6', 0.42);
 fillLight.position.set(-8, 5, 6);
 fillLight.visible = qualityLevel !== 'low';
 scene.add(fillLight);
-const rimLight = new THREE.DirectionalLight('#fff4e0', 0.4);
+const rimLight = new THREE.DirectionalLight('#fff2d8', 0.36);
 rimLight.position.set(0, 8, -8);
 rimLight.visible = qualityLevel === 'high';
 scene.add(rimLight);
-scene.environmentIntensity = 0.85;
+scene.environmentIntensity = 0.68;
 scene.fog.color.set(sceneAppearanceColors.fog);
+studioFloor = createStudioFloor({
+  color: new THREE.Color(sceneAppearanceColors.background)
+    .lerp(new THREE.Color('#ffffff'), 0.16)
+    .getStyle(),
+});
+scene.add(studioFloor);
 window.addEventListener('appearancechange', ({ detail }) => {
   const nextSceneColors = getAppearanceSceneColors(detail?.appearance);
   scene.background.set(nextSceneColors.background);
   scene.fog.color.set(nextSceneColors.fog);
+  studioFloor.material.color.set(nextSceneColors.background).lerp(new THREE.Color('#ffffff'), 0.16);
   renderer.setClearColor(nextSceneColors.background);
   requestSceneRender();
 });
@@ -716,6 +737,7 @@ springTrail = new THREE.Line(trailGeometry, trailMaterial);
 scene.add(springTrail);
 
 const bobShadows = {
+  spring: createContactShadow({ width: 0.62, depth: 0.62, opacity: 0.28 }),
   simple: createContactShadow({ width: 0.55, depth: 0.55, opacity: 0.3 }),
   compound: createContactShadow({ width: 0.6, depth: 0.6, opacity: 0.3 }),
   torsion: createContactShadow({ width: 0.5, depth: 0.5, opacity: 0.3 }),
@@ -746,11 +768,11 @@ function sceneHit(event) {
   dragRaycaster.setFromCamera(dragPointer, camera);
   if (activeMode === 'spring') {
     const body = pendulums.spring.group.userData.body;
-    return dragRaycaster.intersectObject(body, false)[0] ? { part: 'body' } : null;
+    return body && dragRaycaster.intersectObject(body, true)[0] ? { part: 'body' } : null;
   }
   if (activeMode === 'simple') {
     const bob = pendulums.simple.group.userData.bob;
-    return dragRaycaster.intersectObject(bob, false)[0] ? { part: 'bob' } : null;
+    return bob && dragRaycaster.intersectObject(bob, true)[0] ? { part: 'bob' } : null;
   }
   if (activeMode === 'compound') {
     const { rotor } = pendulums.compound.group.userData;
@@ -965,7 +987,7 @@ function moveFirstPerson(delta) {
   if (movementKeys.has('d')) walkMovement.add(walkRight);
   if (movementKeys.has('a')) walkMovement.sub(walkRight);
   if (walkMovement.lengthSq() === 0) return;
-  walkMovement.normalize().multiplyScalar(1.9 * delta);
+  walkMovement.normalize().multiplyScalar(THREE.MathUtils.clamp(1.9 * delta, 0.0, 0.12));
 
   walkNextCamera.copy(camera.position).add(walkMovement);
   walkNextTarget.copy(orbitControls.target).add(walkMovement);
@@ -981,6 +1003,7 @@ function moveFirstPerson(delta) {
 }
 
 const bobShadowSpecs = [
+  ['spring', pendulums.spring.group.userData.body, 'spring'],
   ['simple', pendulums.simple.group.userData.bob, 'simple'],
   ['compound', pendulums.compound.group.userData.centre, 'compound'],
   ['torsion', pendulums.torsion.group.userData.masses[0], 'torsion'],
@@ -997,7 +1020,7 @@ function updateBobShadows() {
       : activeMode === key;
     if (!shadow.visible) continue;
     const roomData = rooms?.[room];
-    const floorY = roomData?.userData.floorY ?? -2.18;
+    const floorY = roomData?.userData.floorY ?? STUDIO_FLOOR_Y;
     object.getWorldPosition(bobShadowWorldPosition);
     shadow.position.set(bobShadowWorldPosition.x, floorY + 0.012, bobShadowWorldPosition.z);
     const height = Math.max(0, bobShadowWorldPosition.y - floorY);
@@ -1045,7 +1068,7 @@ function constrainCameraToRoom(delta) {
   const distance = cameraConstraintOffset.length();
   if (distance < 0.1) return;
   cameraConstraintOffset.normalize();
-  // Avoid raycasting the camera against every face in the voxel-room mesh each frame.
+  // Keep the walk camera bounds test analytic instead of raycasting room meshes every frame.
   let wallDistance = distance;
   const target = orbitControls.target;
   const roomMinX = room.position.x - room.userData.width / 2;
@@ -1214,6 +1237,24 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('keydown', (event) => {
+  const cameraAction = cameraActionFromKeyboard(event);
+  if (cameraAction) {
+    if (cameraAction === 'zoom-in') {
+      event.preventDefault();
+      ui.zoomIn();
+    } else if (cameraAction === 'zoom-out') {
+      event.preventDefault();
+      ui.zoomOut();
+    } else if (cameraAction === 'fit') {
+      event.preventDefault();
+      ui.stopWalkMode();
+      frontView(activeMode, ui.state.showFresnel);
+    } else if (cameraAction === 'front' || cameraAction === 'side' || cameraAction === 'top') {
+      event.preventDefault();
+      ui.stopWalkMode();
+      setCameraPreset(activeMode, cameraAction);
+    }
+  }
   const key = event.key.toLowerCase();
   if (key === 'r' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target?.tagName)) {
     ui.stopWalkMode();
