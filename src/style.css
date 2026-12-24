@@ -4780,6 +4780,201 @@ body.spring-fresnel-mode #scene-wrap {
 .torsion-inertia-notation sub span[dir="rtl"] {
   font-family: inherit;
 }
+/* Branch-family accents for the IΔ tree diagrams. */
+.inertia-accent-gold {
+  --tree-accent: #e8c98f;
+  --tree-accent-soft: rgba(232, 201, 143, .16);
+  --tree-accent-line: rgba(232, 201, 143, .62);
+}
+.inertia-accent-sky {
+  --tree-accent: #7dd3fc;
+  --tree-accent-soft: rgba(125, 211, 252, .16);
+  --tree-accent-line: rgba(125, 211, 252, .62);
+}
+.inertia-accent-violet {
+  --tree-accent: #c4b5fd;
+  --tree-accent-soft: rgba(196, 181, 253, .16);
+  --tree-accent-line: rgba(196, 181, 253, .62);
+}
+.inertia-accent-rose {
+  --tree-accent: #f9a8d4;
+  --tree-accent-soft: rgba(249, 168, 212, .16);
+  --tree-accent-line: rgba(249, 168, 212, .62);
+}
+.inertia-accent-orange {
+  --tree-accent: #f5b971;
+  --tree-accent-soft: rgba(245, 185, 113, .16);
+  --tree-accent-line: rgba(245, 185, 113, .62);
+}
+
+/* Stage wrapper hosts the edge scroll cues without joining the scroller. */
+.inertia-tree-stage {
+  position: relative;
+  min-width: 0;
+}
+.inertia-tree-stage::before,
+.inertia-tree-stage::after {
+  position: absolute;
+  top: 1px;
+  bottom: 9px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  color: #f0a94a;
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0 8px rgba(0, 0, 0, .85);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.inertia-tree-stage::before {
+  left: 1px;
+  border-radius: 11px 0 0 11px;
+  background: linear-gradient(to right, rgba(16, 16, 15, .94) 35%, rgba(16, 16, 15, 0));
+  content: '‹';
+}
+.inertia-tree-stage::after {
+  right: 1px;
+  border-radius: 0 11px 11px 0;
+  background: linear-gradient(to left, rgba(16, 16, 15, .94) 35%, rgba(16, 16, 15, 0));
+  content: '›';
+}
+.inertia-tree-stage.can-scroll-start::before {
+  opacity: 1;
+  animation: inertia-tree-nudge-left 1.15s ease-in-out infinite alternate;
+}
+.inertia-tree-stage.can-scroll-end::after {
+  opacity: 1;
+  animation: inertia-tree-nudge-right 1.15s ease-in-out infinite alternate;
+}
+.inertia-tree-stage.is-compact::before,
+.inertia-tree-stage.is-compact::after {
+  display: none;
+}
+@keyframes inertia-tree-nudge-left {
+  from { padding-right: 0; }
+  to { padding-right: 5px; }
+}
+@keyframes inertia-tree-nudge-right {
+  from { padding-left: 0; }
+  to { padding-left: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inertia-tree-stage.can-scroll-start::before,
+  .inertia-tree-stage.can-scroll-end::after {
+    animation: none;
+  }
+}
+
+/* Colour legend + compact mode switch shown under both IΔ trees. */
+.inertia-tree-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  direction: rtl;
+}
+.inertia-tree-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #dde5e2;
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.inertia-tree-legend-dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tree-accent, #e8c98f);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tree-accent, #e8c98f) 26%, transparent);
+}
+.inertia-tree-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.inertia-tree-toolbar {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.inertia-tree-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid rgba(197, 168, 128, .45);
+  border-radius: 999px;
+  background: rgba(197, 168, 128, .1);
+  color: #f2e2c4;
+  font: inherit;
+  font-size: .72rem;
+  font-weight: 800;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+.inertia-tree-mode-toggle::before {
+  content: '⤢';
+  font-size: .95rem;
+  line-height: 1;
+}
+.inertia-tree-mode-toggle[aria-pressed="true"]::before {
+  content: '↔';
+}
+.inertia-tree-mode-toggle:hover {
+  border-color: rgba(232, 201, 143, .75);
+  background: rgba(197, 168, 128, .22);
+  color: #ffffff;
+}
+.inertia-tree-mode-toggle:focus-visible {
+  outline: 2px solid #e8cfa0;
+  outline-offset: 2px;
+}
+.inertia-tree-mode-toggle[hidden] {
+  display: none;
+}
+
+/* Numbered badges for branches that split from the same node. */
+.inertia-branch-index {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--tree-accent-line, rgba(232, 201, 143, .62));
+  border-radius: 999px;
+  background: var(--tree-accent-soft, rgba(232, 201, 143, .16));
+  color: var(--tree-accent, #e8c98f);
+  font-size: .62rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  direction: ltr;
+}
+
+/* Compact mode: shrink the wide tree to the visible card width. */
+.inertia-decomposition.is-tree-compact > * {
+  zoom: var(--tree-zoom, 1);
+}
+.compound-inertia-tree.is-tree-compact .compound-inertia-tree-inner {
+  zoom: var(--tree-zoom, 1);
+}
+
 .inertia-decomposition {
   display: flex;
   align-items: stretch;
@@ -4845,6 +5040,9 @@ body.spring-fresnel-mode #scene-wrap {
   min-width: 0;
   max-width: none;
   padding: 7px 10px;
+  border-top: 2px solid var(--tree-accent-line, rgba(232, 201, 143, .62));
+  border-radius: 9px 9px 0 0;
+  background: linear-gradient(to bottom, var(--tree-accent-soft, rgba(232, 201, 143, .16)), transparent 46%);
   text-align: center;
   scroll-snap-align: start;
   scroll-snap-stop: always;
@@ -4876,6 +5074,8 @@ body.spring-fresnel-mode #scene-wrap {
   flex-direction: column;
   align-items: center;
   padding: 6px 9px 2px;
+  border-top: 2px solid var(--tree-accent-line, rgba(232, 201, 143, .62));
+  background: linear-gradient(to bottom, var(--tree-accent-soft, rgba(232, 201, 143, .16)), transparent 34%);
   text-align: center;
 }
 .inertia-decomposition-branch + .inertia-decomposition-branch {
@@ -4884,16 +5084,20 @@ body.spring-fresnel-mode #scene-wrap {
 .inertia-decomposition-branch:last-child:nth-child(odd) {
   grid-column: 1 / -1;
   border-inline-start: 0;
-  border-top: 1px dashed rgba(197, 168, 128, .2);
 }
 .inertia-decomposition-branch h6 {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   margin: 0 0 2px;
-  color: var(--primary-gold-light);
+  color: var(--tree-accent, var(--primary-gold-light));
   font-size: .7rem;
   font-weight: 800;
   line-height: 1.45;
 }
 .inertia-decomposition-branch .inertia-decomposition-arrow {
+  color: var(--tree-accent, #f0a94a);
   line-height: 1;
 }
 .inertia-decomposition-branch-law {
@@ -4921,9 +5125,9 @@ body.spring-fresnel-mode #scene-wrap {
 }
 .inertia-decomposition-branch p {
   margin: 4px 0 0;
-  color: #c4d0cb;
+  color: #d6e0dc;
   font-size: .68rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .inertia-decomposition-arrow {
   color: #f0a94a;
@@ -4933,18 +5137,18 @@ body.spring-fresnel-mode #scene-wrap {
 }
 .inertia-decomposition-component p {
   margin: 3px 0 0;
-  color: #d5dedb;
+  color: #e4ebe8;
   font-size: .72rem;
-  line-height: 1.55;
+  line-height: 1.6;
 }
 .inertia-law-list {
   direction: rtl;
   display: grid;
   gap: 7px;
   text-align: right;
-  color: #d5dedb;
+  color: #e2e9e6;
   font-size: .73rem;
-  line-height: 1.55;
+  line-height: 1.6;
 }
 .inertia-law-list section {
   margin: 0;
@@ -4964,9 +5168,10 @@ body.spring-fresnel-mode #scene-wrap {
 }
 .inertia-law-list small {
   display: block;
-  color: #a9b6b1;
-  font-size: .68rem;
+  color: #cbd6d2;
+  font-size: .7rem;
   font-weight: 400;
+  line-height: 1.6;
 }
 .compound-inertia-tree {
   width: 100%;
@@ -5065,7 +5270,21 @@ body.spring-fresnel-mode #scene-wrap {
   top: 4px;
   right: 16.66%;
   left: 16.66%;
-  border-top: 1px solid rgba(197, 168, 128, .48);
+  border-top: 2px solid rgba(232, 201, 143, .62);
+  border-radius: 2px;
+  content: '';
+  box-shadow: 0 0 8px rgba(232, 201, 143, .22);
+}
+/* Junction dot where the root stem meets the branch bus. */
+.compound-inertia-tree-branches::after {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e8c98f;
+  box-shadow: 0 0 0 2px rgba(16, 16, 15, .92);
   content: '';
 }
 .compound-inertia-tree-node {
@@ -5075,46 +5294,79 @@ body.spring-fresnel-mode #scene-wrap {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-  padding: 8px;
-  border: 1px solid rgba(197, 168, 128, .2);
+  padding: 10px 8px 8px;
+  border: 1px solid var(--tree-accent-line, rgba(197, 168, 128, .42));
   border-radius: 9px;
-  background: rgba(255, 255, 255, .055);
+  background:
+    linear-gradient(to bottom, var(--tree-accent-soft, rgba(232, 201, 143, .16)), transparent 42%),
+    rgba(255, 255, 255, .045);
   text-align: center;
 }
+.compound-inertia-tree-node h6 {
+  color: var(--tree-accent, var(--primary-gold-light));
+}
+.compound-inertia-tree-node-index {
+  position: absolute;
+  top: 5px;
+  inset-inline-start: 6px;
+}
+/* Vertical stem from the branch bus to the node. */
 .compound-inertia-tree-node::before {
   position: absolute;
   top: -10px;
   left: 50%;
   height: 10px;
-  border-inline-start: 1px solid rgba(197, 168, 128, .4);
+  border-inline-start: 2px solid var(--tree-accent-line, rgba(232, 201, 143, .62));
+  content: '';
+  transform: translateX(-50%);
+}
+/* Small junction dot on the branch bus above each node. */
+.compound-inertia-tree-node::after {
+  position: absolute;
+  top: -13px;
+  left: calc(50% - 3.5px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tree-accent, #e8c98f);
+  box-shadow: 0 0 0 2px rgba(16, 16, 15, .92);
   content: '';
 }
 .compound-inertia-tree-node p {
   margin: 0;
-  color: #c4d0cb;
+  color: #d6e0dc;
   font-size: .68rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .compound-inertia-tree-subbranches {
   display: grid;
   width: 100%;
   gap: 5px;
   margin-top: 2px;
-  padding-top: 6px;
-  border-top: 1px solid rgba(197, 168, 128, .18);
+  padding-top: 8px;
+  border-top: 1px dashed var(--tree-accent-line, rgba(197, 168, 128, .4));
 }
 .compound-inertia-tree-subbranches > div {
   display: grid;
   gap: 3px;
   justify-items: center;
-  padding: 5px;
+  padding: 6px 5px;
+  border: 1px solid color-mix(in srgb, var(--tree-accent, #e8c98f) 26%, transparent);
   border-radius: 7px;
-  background: rgba(255, 255, 255, .05);
+  background: color-mix(in srgb, var(--tree-accent, #e8c98f) 8%, rgba(255, 255, 255, .04));
 }
 .compound-inertia-tree-subbranches small {
-  color: #b6c3be;
-  font-size: .65rem;
-  line-height: 1.4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #dce5e2;
+  font-size: .67rem;
+  line-height: 1.45;
+}
+.compound-inertia-tree-subbranches .inertia-branch-index {
+  min-width: 16px;
+  height: 16px;
+  font-size: .58rem;
 }
 .compound-inertia-symbol-key {
   margin-top: 9px;
@@ -5150,9 +5402,9 @@ body.spring-fresnel-mode #scene-wrap {
 }
 .compound-inertia-symbol-key dd {
   margin: 0;
-  color: var(--text);
-  font-size: .66rem;
-  line-height: 1.5;
+  color: #d6e0dc;
+  font-size: .68rem;
+  line-height: 1.55;
   text-align: center;
 }
 .compound-inertia-symbol-key .katex {
@@ -10290,10 +10542,38 @@ video {
   #app .inertia-tree-hint {
     display: block;
     margin: 6px 0 0;
-    color: #b6b3a8;
-    font-size: .7rem;
+    color: #d2cdc0;
+    font-size: .72rem;
     line-height: 1.6;
     text-align: center;
+  }
+
+  /* The hint disappears after the first user pan, and compact mode has
+     nothing left to pan. */
+  #app .tree-hint-dismissed .inertia-tree-hint,
+  #app .is-tree-compact-mode .inertia-tree-hint {
+    display: none;
+  }
+
+  #app .inertia-tree-mode-toggle {
+    min-height: 44px;
+    padding: 8px 18px;
+    font-size: .76rem;
+  }
+
+  #app .inertia-tree-legend {
+    gap: 6px 14px;
+    margin-top: 9px;
+  }
+
+  #app .inertia-tree-legend li {
+    font-size: .72rem;
+  }
+
+  #app .inertia-tree-stage::before,
+  #app .inertia-tree-stage::after {
+    width: 34px;
+    font-size: 1.7rem;
   }
 
   /* Symbol key now sits under the tree at card width, so use two readable
@@ -10316,7 +10596,7 @@ video {
   }
 
   #app .symbol-card-condition {
-    color: #b6b3a8;
+    color: #d0cabd;
   }
 
   #app .symbol-card-equation {

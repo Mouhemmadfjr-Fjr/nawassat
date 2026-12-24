@@ -59,67 +59,122 @@ function torsionInertiaCompositionEquation() {
   return `<span class="torsion-inertia-equation" dir="ltr">${equationMarkup('I_\\Delta=')}${torsionInertiaNotation('ساق')}${equationMarkup('+2')}${torsionInertiaNotation('كتلة')}${equationMarkup('=\\frac{ML^2}{12}+2mr^2')}</span>`;
 }
 
-function inertiaDecompositionMarkup(components) {
+// Each branch family gets its own accent color; the legend under the diagram
+// is generated from this map so it always matches the rendered branches.
+const inertiaAccents = {
+  'جسم': { className: 'inertia-accent-orange', label: 'جسم متجانس' },
+  'قرص': { className: 'inertia-accent-sky', label: 'قرص' },
+  'ساق': { className: 'inertia-accent-gold', label: 'ساق' },
+  'نقطة': { className: 'inertia-accent-violet', label: 'كتلة نقطية' },
+};
+
+function inertiaAccent(kind) {
+  return inertiaAccents[kind] ?? inertiaAccents['ساق'];
+}
+
+function inertiaTreeLegend(entries) {
   return `
-    <div class="inertia-decomposition" dir="ltr" tabindex="0" role="region" aria-label="معادلة عزم العطالة الكلي؛ تنقل بين عزوم الأجزاء">
-      <span class="inertia-decomposition-total">${equationMarkup('I_\\Delta=')}</span>
-      ${components.map(({ kind, formula, condition, branches, operator = '+' }, index) => `
-        <section class="inertia-decomposition-component">
-          <div class="inertia-decomposition-formula">${index ? `<span class="inertia-decomposition-operator" aria-hidden="true">${operator}</span>` : ''}${torsionInertiaNotation(kind)}${equationMarkup(formula)}</div>
-          <span class="inertia-decomposition-arrow" aria-hidden="true">↓</span>
-          <p dir="rtl">${condition}</p>
-          ${branches ? `<div class="inertia-decomposition-branches">${branches.map(({ kind: branchKind, formula: branchFormula, condition: branchCondition, title }) => `
-            <section class="inertia-decomposition-branch" dir="rtl">
-              ${title ? `<h6>${title}</h6>` : ''}
-              <span class="inertia-decomposition-arrow" aria-hidden="true">↓</span>
-              <div class="inertia-decomposition-branch-law">${torsionInertiaEquation(branchKind, `=${branchFormula}`)}</div>
-              <p>${branchCondition}</p>
-            </section>
-          `).join('')}</div>` : ''}
-        </section>
-      `).join('')}
+    <ul class="inertia-tree-legend" aria-label="مفتاح ألوان فروع المخطط">
+      ${entries.map(({ className, label }) => `<li class="${className}"><span class="inertia-tree-legend-dot" aria-hidden="true"></span>${label}</li>`).join('')}
+    </ul>`;
+}
+
+function inertiaTreeTools() {
+  return `
+    <div class="inertia-tree-tools">
+      <div class="inertia-tree-toolbar">
+        <button type="button" class="inertia-tree-mode-toggle" aria-pressed="false" hidden>عرض الشجرة كاملة</button>
+      </div>
+    </div>`;
+}
+
+function inertiaDecompositionMarkup(components) {
+  const legendKinds = [];
+  const rememberKind = (kind) => {
+    if (kind && !legendKinds.includes(kind)) legendKinds.push(kind);
+  };
+  components.forEach(({ kind, branches }) => {
+    rememberKind(kind);
+    branches?.forEach(({ kind: branchKind }) => rememberKind(branchKind));
+  });
+  const legend = inertiaTreeLegend(legendKinds.map((kind) => inertiaAccent(kind)));
+
+  return `
+    <div class="inertia-tree-stage">
+      <div class="inertia-decomposition" dir="ltr" tabindex="0" role="region" aria-label="معادلة عزم العطالة الكلي؛ تنقل بين عزوم الأجزاء">
+        <span class="inertia-decomposition-total">${equationMarkup('I_\\Delta=')}</span>
+        ${components.map(({ kind, formula, condition, branches, operator = '+' }, index) => `
+          <section class="inertia-decomposition-component ${inertiaAccent(kind).className}">
+            <div class="inertia-decomposition-formula">${index ? `<span class="inertia-decomposition-operator" aria-hidden="true">${operator}</span>` : ''}${torsionInertiaNotation(kind)}${equationMarkup(formula)}</div>
+            <span class="inertia-decomposition-arrow" aria-hidden="true">↓</span>
+            <p dir="rtl">${condition}</p>
+            ${branches ? `<div class="inertia-decomposition-branches">${branches.map(({ kind: branchKind, formula: branchFormula, condition: branchCondition, title }, branchIndex) => `
+              <section class="inertia-decomposition-branch ${inertiaAccent(branchKind).className}" dir="rtl">
+                <h6><span class="inertia-branch-index" aria-hidden="true">${branchIndex + 1}</span><span>${title || branchKind}</span></h6>
+                <span class="inertia-decomposition-arrow" aria-hidden="true">↓</span>
+                <div class="inertia-decomposition-branch-law">${torsionInertiaEquation(branchKind, `=${branchFormula}`)}</div>
+                <p>${branchCondition}</p>
+              </section>
+            `).join('')}</div>` : ''}
+          </section>
+        `).join('')}
+      </div>
     </div>
+    ${legend}
+    ${inertiaTreeTools()}
     <p class="inertia-tree-hint">اسحب داخل المخطط أفقياً لاستعراض بقية الفروع</p>`;
 }
 
 function compoundInertiaTreeMarkup() {
+  const legend = inertiaTreeLegend([
+    { className: 'inertia-accent-gold', label: 'الساق المتجانسة' },
+    { className: 'inertia-accent-sky', label: 'الكتلة النقطية m′' },
+    { className: 'inertia-accent-violet', label: 'الكتلة النقطية m″' },
+  ]);
   return `
-    <div class="compound-inertia-tree" dir="ltr" tabindex="0" role="region" aria-label="مخطط تفكيك عزم العطالة في النواس المركب">
-      <div class="compound-inertia-tree-inner">
-        <section class="compound-inertia-tree-root" dir="rtl">
-          <h6>عزم عطالة الجملة حول محور التعليق Δ</h6>
-          <div class="compound-inertia-tree-root-equation">${equationMarkup('I_\\Delta=I_{C,\\mathrm{rod}}+My_C^2+m\\prime r\\prime^2+m^{\\prime\\prime}r^{\\prime\\prime 2}')}</div>
-          <span class="inertia-decomposition-arrow" aria-hidden="true">↓</span>
-        </section>
-        <div class="compound-inertia-tree-branches">
-          <section class="compound-inertia-tree-node" dir="rtl">
-            <h6>الساق المتجانسة</h6>
-            <div class="compound-inertia-tree-node-equation">${equationMarkup('I_{\\Delta,\\mathrm{rod}}=I_{C,\\mathrm{rod}}+My_C^2')}</div>
-            <p>نستخدم مبرهنة المحاور المتوازية لنقل العزم من مركز الساق C إلى محور التعليق Δ.</p>
-            <div class="compound-inertia-tree-subbranches">
-              <div>
-                <small>عزم الساق حول مركزها C</small>
-                <div class="compound-inertia-tree-subbranch-equation">${equationMarkup('I_{C,\\mathrm{rod}}=\\frac{M\\ell^2}{12}')}</div>
+    <div class="inertia-tree-stage">
+      <div class="compound-inertia-tree" dir="ltr" tabindex="0" role="region" aria-label="مخطط تفكيك عزم العطالة في النواس المركب">
+        <div class="compound-inertia-tree-inner">
+          <section class="compound-inertia-tree-root" dir="rtl">
+            <h6>عزم عطالة الجملة حول محور التعليق Δ</h6>
+            <div class="compound-inertia-tree-root-equation">${equationMarkup('I_\\Delta=I_{C,\\mathrm{rod}}+My_C^2+m\\prime r\\prime^2+m^{\\prime\\prime}r^{\\prime\\prime 2}')}</div>
+            <span class="inertia-decomposition-arrow" aria-hidden="true">↓</span>
+          </section>
+          <div class="compound-inertia-tree-branches">
+            <section class="compound-inertia-tree-node inertia-accent-gold" dir="rtl">
+              <span class="inertia-branch-index compound-inertia-tree-node-index" aria-hidden="true">1</span>
+              <h6>الساق المتجانسة</h6>
+              <div class="compound-inertia-tree-node-equation">${equationMarkup('I_{\\Delta,\\mathrm{rod}}=I_{C,\\mathrm{rod}}+My_C^2')}</div>
+              <p>نستخدم مبرهنة المحاور المتوازية لنقل العزم من مركز الساق C إلى محور التعليق Δ.</p>
+              <div class="compound-inertia-tree-subbranches">
+                <div>
+                  <small><span class="inertia-branch-index" aria-hidden="true">1</span>عزم الساق حول مركزها C</small>
+                  <div class="compound-inertia-tree-subbranch-equation">${equationMarkup('I_{C,\\mathrm{rod}}=\\frac{M\\ell^2}{12}')}</div>
+                </div>
+                <div>
+                  <small><span class="inertia-branch-index" aria-hidden="true">2</span>أثر انتقال المحور</small>
+                  <div class="compound-inertia-tree-subbranch-equation">${equationMarkup('My_C^2')}</div>
+                </div>
               </div>
-              <div>
-                <small>أثر انتقال المحور</small>
-                <div class="compound-inertia-tree-subbranch-equation">${equationMarkup('My_C^2')}</div>
-              </div>
-            </div>
-          </section>
-          <section class="compound-inertia-tree-node" dir="rtl">
-            <h6>الكتلة النقطية m′</h6>
-            <div class="compound-inertia-tree-node-equation">${equationMarkup('I_{m\\prime}=m\\prime r\\prime^2')}</div>
-            <p>m′ كتلتها، وr′ بعدها عن محور التعليق Δ.</p>
-          </section>
-          <section class="compound-inertia-tree-node" dir="rtl">
-            <h6>الكتلة النقطية m″</h6>
-            <div class="compound-inertia-tree-node-equation">${equationMarkup('I_{m^{\\prime\\prime}}=m^{\\prime\\prime}r^{\\prime\\prime 2}')}</div>
-            <p>m″ كتلتها، وr″ بعدها عن محور التعليق Δ.</p>
-          </section>
+            </section>
+            <section class="compound-inertia-tree-node inertia-accent-sky" dir="rtl">
+              <span class="inertia-branch-index compound-inertia-tree-node-index" aria-hidden="true">2</span>
+              <h6>الكتلة النقطية m′</h6>
+              <div class="compound-inertia-tree-node-equation">${equationMarkup('I_{m\\prime}=m\\prime r\\prime^2')}</div>
+              <p>m′ كتلتها، وr′ بعدها عن محور التعليق Δ.</p>
+            </section>
+            <section class="compound-inertia-tree-node inertia-accent-violet" dir="rtl">
+              <span class="inertia-branch-index compound-inertia-tree-node-index" aria-hidden="true">3</span>
+              <h6>الكتلة النقطية m″</h6>
+              <div class="compound-inertia-tree-node-equation">${equationMarkup('I_{m^{\\prime\\prime}}=m^{\\prime\\prime}r^{\\prime\\prime 2}')}</div>
+              <p>m″ كتلتها، وr″ بعدها عن محور التعليق Δ.</p>
+            </section>
+          </div>
         </div>
       </div>
     </div>
+    ${legend}
+    ${inertiaTreeTools()}
     <p class="inertia-tree-hint">اسحب داخل المخطط أفقياً لاستعراض بقية الفروع</p>
     <section class="compound-inertia-symbol-key" dir="rtl" aria-label="دلالات رموز عزم العطالة">
           <h6>دلالات الرموز</h6>
@@ -1377,10 +1432,119 @@ const symbolArabicAliases = {
   W: ['مقدار الثقل', 'وزن الجسم', 'weight'],
 };
 
+const inertiaDiagramCleanups = new WeakMap();
+
+function setupInertiaTreeDiagrams(root) {
+  inertiaDiagramCleanups.get(root)?.forEach((cleanup) => cleanup());
+  const cleanups = [];
+  inertiaDiagramCleanups.set(root, cleanups);
+
+  root.querySelectorAll('.inertia-tree-stage').forEach((stage) => {
+    const tree = stage.querySelector('.inertia-decomposition, .compound-inertia-tree');
+    if (!tree) return;
+    const law = tree.closest('.symbol-card-law') ?? stage.parentElement;
+    const toggle = law?.querySelector('.inertia-tree-mode-toggle');
+    const isCompound = tree.classList.contains('compound-inertia-tree');
+    let compact = false;
+
+    const availableWidth = () => {
+      const style = window.getComputedStyle(tree);
+      return tree.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    };
+
+    const naturalWidth = () => {
+      const previous = tree.style.getPropertyValue('--tree-zoom');
+      tree.style.setProperty('--tree-zoom', '1');
+      let natural = 0;
+      if (isCompound) {
+        const inner = tree.querySelector('.compound-inertia-tree-inner');
+        natural = inner ? inner.getBoundingClientRect().width : 0;
+      } else {
+        [...tree.children].forEach((child) => {
+          natural += child.getBoundingClientRect().width;
+        });
+      }
+      if (previous) tree.style.setProperty('--tree-zoom', previous);
+      else tree.style.removeProperty('--tree-zoom');
+      return natural;
+    };
+
+    const updateEdges = () => {
+      const max = tree.scrollWidth - tree.clientWidth;
+      const compactNow = tree.classList.contains('is-tree-compact');
+      stage.classList.toggle('is-compact', compactNow);
+      stage.classList.toggle('can-scroll-start', !compactNow && max > 4 && tree.scrollLeft > 4);
+      stage.classList.toggle('can-scroll-end', !compactNow && max > 4 && tree.scrollLeft < max - 4);
+    };
+
+    const update = () => {
+      // Hidden cards (other carousel slides on phones) have no layout yet.
+      if (!tree.clientWidth) return;
+      const available = availableWidth();
+      const natural = naturalWidth();
+      const overflows = natural > available + 4;
+      if (toggle) toggle.hidden = !overflows;
+      if (!overflows) {
+        compact = false;
+        tree.classList.remove('is-tree-compact');
+        tree.style.removeProperty('--tree-zoom');
+        law?.classList.remove('is-tree-compact-mode');
+      } else if (compact) {
+        tree.classList.add('is-tree-compact');
+        tree.style.setProperty('--tree-zoom', String(Math.min(1, available / natural)));
+        law?.classList.add('is-tree-compact-mode');
+      } else {
+        tree.classList.remove('is-tree-compact');
+        tree.style.removeProperty('--tree-zoom');
+        law?.classList.remove('is-tree-compact-mode');
+      }
+      if (toggle) {
+        const isCompact = compact && overflows;
+        toggle.setAttribute('aria-pressed', String(isCompact));
+        toggle.textContent = isCompact ? 'العرض الطبيعي مع التمرير' : 'عرض الشجرة كاملة';
+      }
+      updateEdges();
+    };
+
+    // Only a user-driven pan dismisses the hint; the programmatic centering of
+    // the compound tree must leave it visible.
+    let userInteracting = false;
+    const markInteraction = () => { userInteracting = true; };
+    ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach((type) => {
+      tree.addEventListener(type, markInteraction, { passive: true });
+      cleanups.push(() => tree.removeEventListener(type, markInteraction));
+    });
+
+    const handleScroll = () => {
+      updateEdges();
+      if (userInteracting && Math.abs(tree.scrollLeft) > 4) law?.classList.add('tree-hint-dismissed');
+    };
+    tree.addEventListener('scroll', handleScroll, { passive: true });
+    cleanups.push(() => tree.removeEventListener('scroll', handleScroll));
+
+    const handleToggle = () => {
+      compact = !compact;
+      update();
+    };
+    toggle?.addEventListener('click', handleToggle);
+    cleanups.push(() => toggle?.removeEventListener('click', handleToggle));
+
+    const observer = new ResizeObserver(update);
+    observer.observe(tree);
+    // KaTeX renders lazily; re-check once fonts settle so the fit is exact.
+    document.fonts?.ready?.then(() => {
+      if (root.isConnected) update();
+    });
+    cleanups.push(() => observer.disconnect());
+    update();
+  });
+}
+
 function setupSymbolCarousels(root) {
   symbolCarouselCleanups.get(root)?.forEach((cleanup) => cleanup());
   const cleanups = [];
   symbolCarouselCleanups.set(root, cleanups);
+  setupInertiaTreeDiagrams(root);
 
   root.querySelectorAll('.symbol-carousel').forEach((carousel) => {
     const viewport = carousel.querySelector('.symbol-carousel-viewport');
