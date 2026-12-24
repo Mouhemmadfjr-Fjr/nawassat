@@ -78,7 +78,8 @@ function inertiaDecompositionMarkup(components) {
           `).join('')}</div>` : ''}
         </section>
       `).join('')}
-    </div>`;
+    </div>
+    <p class="inertia-tree-hint">اسحب داخل المخطط أفقياً لاستعراض بقية الفروع</p>`;
 }
 
 function compoundInertiaTreeMarkup() {
@@ -117,7 +118,10 @@ function compoundInertiaTreeMarkup() {
             <p>m″ كتلتها، وr″ بعدها عن محور التعليق Δ.</p>
           </section>
         </div>
-        <section class="compound-inertia-symbol-key" dir="rtl" aria-label="دلالات رموز عزم العطالة">
+      </div>
+    </div>
+    <p class="inertia-tree-hint">اسحب داخل المخطط أفقياً لاستعراض بقية الفروع</p>
+    <section class="compound-inertia-symbol-key" dir="rtl" aria-label="دلالات رموز عزم العطالة">
           <h6>دلالات الرموز</h6>
           <dl>
             <div><dt>${equationMarkup('I_\\Delta')}</dt><dd>عزم عطالة الجملة حول محور التعليق Δ.</dd></div>
@@ -129,9 +133,7 @@ function compoundInertiaTreeMarkup() {
             <div><dt>${equationMarkup('r\\prime,\\ r^{\\prime\\prime}')}</dt><dd>بعدا الكتلتين عن محور التعليق Δ.</dd></div>
             <div><dt>${equationMarkup('C,\\ \\Delta')}</dt><dd>C مركز الساق، وΔ محور الدوران المار بنقطة التعليق.</dd></div>
           </dl>
-        </section>
-      </div>
-    </div>`;
+        </section>`;
 }
 
 function renderEquations(root) {
@@ -1259,12 +1261,13 @@ function renderSymbolGuide(mode, visibleModes = Object.keys(symbolGuide)) {
           </div>
         </div>
       </header>
-      ${key === 'torsion' ? '<p class="symbol-card-condition">مرجع قوانين الفتل: دفتر البيان، PDF ص28–31؛ وورقة القوانين، PDF ص2–3.</p>' : ''}
+      ${key === 'torsion' ? '<p class="symbol-card-condition">مرجع قوانين الفتل: دفتر البيان، PDF ص<bdi dir="ltr">28–31</bdi>؛ وورقة القوانين، PDF ص<bdi dir="ltr">2–3</bdi>.</p>' : ''}
       <div class="symbol-carousel" role="region" aria-label="بطاقات قوانين ${modeTitles[key]}" aria-roledescription="carousel">
         <div class="symbol-carousel-controls" role="group" aria-label="التنقل بين بطاقات قوانين ${modeTitles[key]}">
           <button type="button" data-carousel-step="-1" aria-label="البطاقة السابقة" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
           </button>
+          <span class="symbol-carousel-counter" aria-live="polite" dir="ltr"></span>
           <button type="button" data-carousel-step="1" aria-label="البطاقة التالية">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
           </button>
@@ -1383,6 +1386,8 @@ function setupSymbolCarousels(root) {
     const viewport = carousel.querySelector('.symbol-carousel-viewport');
     const cards = [...carousel.querySelectorAll('.symbol-physics-card')];
     const [previous, next] = carousel.querySelectorAll('[data-carousel-step]');
+    const counter = carousel.querySelector('.symbol-carousel-counter');
+    const singleCardQuery = window.matchMedia('(max-width: 600px)');
     let activeIndex = 0;
     let scrollEndTimer;
     let drag;
@@ -1409,12 +1414,48 @@ function setupSymbolCarousels(root) {
     const getOrderedCards = () => [...viewport.querySelectorAll('.symbol-physics-card')];
 
     const updateButtons = () => {
-      const canNavigate = getOrderedCards().length > 1;
-      previous.disabled = !canNavigate;
-      next.disabled = !canNavigate;
+      const orderedCards = getOrderedCards();
+      const single = singleCardQuery.matches;
+      const canNavigate = orderedCards.length > 1;
+      const position = orderedCards.indexOf(cards[activeIndex]);
+      // Phones step through the cards without wrapping, so the edge buttons
+      // reflect that there is nothing before the first card or after the last.
+      previous.disabled = !canNavigate || (single && position <= 0);
+      next.disabled = !canNavigate || (single && position >= orderedCards.length - 1);
+      if (counter) {
+        counter.textContent = position >= 0 ? `${position + 1} / ${orderedCards.length}` : '';
+      }
+    };
+
+    // The compound IΔ tree is wider than the phone card; start it centered on
+    // the root equation so both side branches peek in as scroll affordance.
+    const centerWideTree = (card) => {
+      card.querySelectorAll('.compound-inertia-tree').forEach((tree) => {
+        if (tree.dataset.centered === 'true') return;
+        const overflow = tree.scrollWidth - tree.clientWidth;
+        tree.scrollLeft = overflow > 0 ? overflow / 2 : 0;
+        tree.dataset.centered = 'true';
+      });
+    };
+
+    // On phones the carousel shows one card at a time at its natural height
+    // (no nested vertical scroll, no fixed-height blank space). Tablets and
+    // desktops keep the horizontal pager untouched.
+    const applyActiveCard = () => {
+      const single = singleCardQuery.matches;
+      cards.forEach((card, index) => {
+        const active = single && index === activeIndex;
+        card.classList.toggle('is-active', active);
+        if (active) centerWideTree(card);
+      });
     };
 
     const syncIndex = () => {
+      if (singleCardQuery.matches) {
+        applyActiveCard();
+        updateButtons();
+        return;
+      }
       const bounds = viewport.getBoundingClientRect();
       const orderedCards = getOrderedCards();
       const closestCard = orderedCards.reduce((closest, card) => (
@@ -1424,17 +1465,28 @@ function setupSymbolCarousels(root) {
           : closest
       ), orderedCards[0]);
       activeIndex = cards.indexOf(closestCard);
+      applyActiveCard();
       updateButtons();
     };
 
     const move = (offset) => {
       const orderedCards = getOrderedCards();
       if (!orderedCards.length) return;
+      const single = singleCardQuery.matches;
       const activeCard = cards[activeIndex];
       const activeCardIndex = orderedCards.indexOf(activeCard);
-      const targetIndex = (activeCardIndex + offset + orderedCards.length) % orderedCards.length;
+      const rawTarget = activeCardIndex + offset;
+      if (single && (rawTarget < 0 || rawTarget >= orderedCards.length)) return;
+      const targetIndex = single
+        ? rawTarget
+        : (rawTarget + orderedCards.length) % orderedCards.length;
       const targetCard = orderedCards[targetIndex];
       activeIndex = cards.indexOf(targetCard);
+      if (single) {
+        applyActiveCard();
+        updateButtons();
+        return;
+      }
       const card = targetCard;
       const cardLeft = card.getBoundingClientRect().left - viewport.getBoundingClientRect().left + viewport.scrollLeft;
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1447,6 +1499,34 @@ function setupSymbolCarousels(root) {
 
     previous.addEventListener('click', () => move(-1));
     next.addEventListener('click', () => move(1));
+
+    // Horizontal swipe between cards on phones.
+    let touchStart;
+    viewport.addEventListener('touchstart', (event) => {
+      // Horizontal pans inside wide diagrams and scrollable equations belong
+      // to those elements, not to the card swipe navigation.
+      const inHorizontalScroller = event.target.closest?.('.inertia-decomposition, .compound-inertia-tree, .symbol-card-equation');
+      touchStart = singleCardQuery.matches && event.touches.length === 1 && !inHorizontalScroller
+        ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+        : undefined;
+    }, { passive: true });
+    viewport.addEventListener('touchend', (event) => {
+      if (!touchStart || !singleCardQuery.matches) return;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - touchStart.x;
+      const dy = touch.clientY - touchStart.y;
+      touchStart = undefined;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      move(dx < 0 ? 1 : -1);
+    }, { passive: true });
+    viewport.addEventListener('touchcancel', () => { touchStart = undefined; }, { passive: true });
+
+    const handleSingleCardChange = () => {
+      if (!singleCardQuery.matches) viewport.scrollLeft = 0;
+      syncIndex();
+    };
+    singleCardQuery.addEventListener('change', handleSingleCardChange);
+    cleanups.push(() => singleCardQuery.removeEventListener('change', handleSingleCardChange));
     viewport.addEventListener('scroll', () => {
       window.clearTimeout(scrollEndTimer);
       scrollEndTimer = window.setTimeout(syncIndex, 140);
@@ -1454,7 +1534,8 @@ function setupSymbolCarousels(root) {
     viewport.addEventListener('scrollend', syncIndex);
 
     viewport.addEventListener('pointerdown', (event) => {
-      if (event.pointerType !== 'mouse'
+      if (singleCardQuery.matches
+        || event.pointerType !== 'mouse'
         || event.button !== 0
         || event.target.closest('button, a, input, select, textarea, summary, .symbol-card-equation')) return;
       drag = { pointerId: event.pointerId, startX: event.clientX, lastX: event.clientX, moved: false };
@@ -1651,6 +1732,12 @@ function setupSymbolCarousels(root) {
         }
         reorderSelectedCards();
         searchInput.dispatchEvent(new Event('input'));
+        // On phones the popover sits over the card, so close it after a pick
+        // to reveal the selected card immediately.
+        if (singleCardQuery.matches) {
+          searchPopover.hidden = true;
+          searchToggle.setAttribute('aria-expanded', 'false');
+        }
       });
 
       searchClear?.addEventListener('click', () => {
@@ -1683,7 +1770,7 @@ function setupSymbolCarousels(root) {
       window.clearTimeout(scrollEndTimer);
     });
     resizeSlides();
-    updateButtons();
+    syncIndex();
   });
 }
 

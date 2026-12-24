@@ -3604,7 +3604,9 @@ body {
 .scene-key summary::-webkit-details-marker { display: none; }
 .scene-key[open] .scene-key-items {
   margin-top: 12px;
-  animation: reveal-soft .25s ease both;
+  /* No persistent transform after the reveal: a lingering transform would make
+     the container the containing block of fixed descendants (search popover). */
+  animation: reveal-soft .25s ease backwards;
 }
 .chartjs-wrap {
   height: 220px;
@@ -4790,23 +4792,26 @@ body.spring-fresnel-mode #scene-wrap {
   scroll-padding-inline-start: 42px;
   overscroll-behavior-inline: contain;
   scroll-behavior: smooth;
-  scrollbar-color: #0284c7 #e0f2fe;
+  border: 1px solid rgba(197, 168, 128, .22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .025);
+  scrollbar-color: rgba(197, 168, 128, .72) rgba(255, 255, 255, .07);
   scrollbar-width: thin;
 }
 .inertia-decomposition::-webkit-scrollbar {
-  height: 8px;
+  height: 7px;
 }
 .inertia-decomposition::-webkit-scrollbar-track {
   border-radius: 999px;
-  background: #e0f2fe;
+  background: rgba(255, 255, 255, .07);
 }
 .inertia-decomposition::-webkit-scrollbar-thumb {
-  border: 2px solid #e0f2fe;
+  border: 1px solid rgba(255, 255, 255, .07);
   border-radius: 999px;
-  background: #0284c7;
+  background: rgba(197, 168, 128, .72);
 }
 .inertia-decomposition::-webkit-scrollbar-thumb:hover {
-  background: #0369a1;
+  background: #d9be90;
 }
 .inertia-decomposition .symbol-card-equation {
   width: auto;
@@ -4829,7 +4834,7 @@ body.spring-fresnel-mode #scene-wrap {
   place-items: start center;
   padding: 9px 5px 0 2px;
   background: transparent;
-  color: #173f35;
+  color: #bae6fd;
   font-weight: 800;
 }
 .inertia-decomposition-component {
@@ -4863,7 +4868,7 @@ body.spring-fresnel-mode #scene-wrap {
   gap: 0;
   width: 100%;
   margin-top: 5px;
-  border-top: 1px solid rgba(23, 63, 53, .14);
+  border-top: 1px solid rgba(197, 168, 128, .24);
 }
 .inertia-decomposition-branch {
   display: flex;
@@ -4874,11 +4879,16 @@ body.spring-fresnel-mode #scene-wrap {
   text-align: center;
 }
 .inertia-decomposition-branch + .inertia-decomposition-branch {
-  border-inline-start: 1px solid rgba(23, 63, 53, .14);
+  border-inline-start: 1px solid rgba(197, 168, 128, .24);
+}
+.inertia-decomposition-branch:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  border-inline-start: 0;
+  border-top: 1px dashed rgba(197, 168, 128, .2);
 }
 .inertia-decomposition-branch h6 {
   margin: 0 0 2px;
-  color: #315d49;
+  color: var(--primary-gold-light);
   font-size: .7rem;
   font-weight: 800;
   line-height: 1.45;
@@ -4895,7 +4905,7 @@ body.spring-fresnel-mode #scene-wrap {
   color: #bae6fd;
   font-size: .9rem;
   white-space: nowrap;
-  scrollbar-color: #0284c7 #e0f2fe;
+  scrollbar-color: rgba(197, 168, 128, .72) rgba(255, 255, 255, .07);
   scrollbar-width: thin;
 }
 .inertia-decomposition-branch-law::-webkit-scrollbar {
@@ -4903,27 +4913,27 @@ body.spring-fresnel-mode #scene-wrap {
 }
 .inertia-decomposition-branch-law::-webkit-scrollbar-track {
   border-radius: 999px;
-  background: #e0f2fe;
+  background: rgba(255, 255, 255, .07);
 }
 .inertia-decomposition-branch-law::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: #0284c7;
+  background: rgba(197, 168, 128, .72);
 }
 .inertia-decomposition-branch p {
   margin: 4px 0 0;
-  color: #40544c;
+  color: #c4d0cb;
   font-size: .68rem;
   line-height: 1.5;
 }
 .inertia-decomposition-arrow {
-  color: #bd6b16;
+  color: #f0a94a;
   font-size: 1.25rem;
   font-weight: 900;
   line-height: 1.2;
 }
 .inertia-decomposition-component p {
   margin: 3px 0 0;
-  color: #40544c;
+  color: #d5dedb;
   font-size: .72rem;
   line-height: 1.55;
 }
@@ -4932,15 +4942,19 @@ body.spring-fresnel-mode #scene-wrap {
   display: grid;
   gap: 7px;
   text-align: right;
-  color: #40544c;
+  color: #d5dedb;
   font-size: .73rem;
   line-height: 1.55;
 }
 .inertia-law-list section {
   margin: 0;
-  padding: 6px 8px;
-  border-radius: 7px;
-  background: #fff;
+  padding: 8px 9px;
+  border: 1px solid rgba(197, 168, 128, .16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .055);
+}
+.inertia-law-list section > b {
+  color: var(--primary-gold-light);
 }
 .inertia-law-equation {
   direction: ltr;
@@ -4950,7 +4964,7 @@ body.spring-fresnel-mode #scene-wrap {
 }
 .inertia-law-list small {
   display: block;
-  color: #52635b;
+  color: #a9b6b1;
   font-size: .68rem;
   font-weight: 400;
 }
@@ -4959,21 +4973,24 @@ body.spring-fresnel-mode #scene-wrap {
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 8px 2px;
-  scrollbar-color: #0284c7 #e0f2fe;
+  padding: 10px 6px 8px;
+  border: 1px solid rgba(197, 168, 128, .22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .025);
+  scrollbar-color: rgba(197, 168, 128, .72) rgba(255, 255, 255, .07);
   scrollbar-width: thin;
 }
 .compound-inertia-tree::-webkit-scrollbar {
-  height: 8px;
+  height: 7px;
 }
 .compound-inertia-tree::-webkit-scrollbar-track {
   border-radius: 999px;
-  background: #e0f2fe;
+  background: rgba(255, 255, 255, .07);
 }
 .compound-inertia-tree::-webkit-scrollbar-thumb {
-  border: 2px solid #e0f2fe;
+  border: 1px solid rgba(255, 255, 255, .07);
   border-radius: 999px;
-  background: #0284c7;
+  background: rgba(197, 168, 128, .72);
 }
 .compound-inertia-tree-inner {
   min-width: 650px;
@@ -4984,7 +5001,7 @@ body.spring-fresnel-mode #scene-wrap {
   align-items: center;
   gap: 5px;
   padding: 7px 8px 10px;
-  border-bottom: 1px solid rgba(23, 63, 53, .2);
+  border-bottom: 1px solid rgba(197, 168, 128, .24);
   text-align: center;
 }
 .compound-inertia-tree-root h6 {
@@ -4996,7 +5013,7 @@ body.spring-fresnel-mode #scene-wrap {
 }
 .compound-inertia-tree-node h6 {
   margin: 0;
-  color: #315d49;
+  color: var(--primary-gold-light);
   font-size: .75rem;
   font-weight: 900;
   line-height: 1.5;
@@ -5005,9 +5022,14 @@ body.spring-fresnel-mode #scene-wrap {
   direction: ltr;
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   color: #bae6fd;
   text-align: center;
   white-space: nowrap;
+  scrollbar-width: none;
+}
+.compound-inertia-tree-root-equation::-webkit-scrollbar {
+  display: none;
 }
 .compound-inertia-tree-root-equation .katex {
   color: #bae6fd;
@@ -5017,13 +5039,19 @@ body.spring-fresnel-mode #scene-wrap {
   direction: ltr;
   max-width: 100%;
   overflow-x: auto;
-  color: #173f35;
+  overflow-y: hidden;
+  color: #bae6fd;
   text-align: center;
   white-space: nowrap;
+  scrollbar-width: none;
+}
+.compound-inertia-tree-node-equation::-webkit-scrollbar,
+.compound-inertia-tree-subbranch-equation::-webkit-scrollbar {
+  display: none;
 }
 .compound-inertia-tree-node-equation .katex,
 .compound-inertia-tree-subbranch-equation .katex {
-  color: #173f35;
+  color: #bae6fd;
 }
 .compound-inertia-tree-branches {
   position: relative;
@@ -5048,9 +5076,9 @@ body.spring-fresnel-mode #scene-wrap {
   align-items: center;
   gap: 5px;
   padding: 8px;
-  border: 1px solid rgba(23, 63, 53, .14);
+  border: 1px solid rgba(197, 168, 128, .2);
   border-radius: 9px;
-  background: rgba(255, 255, 255, .86);
+  background: rgba(255, 255, 255, .055);
   text-align: center;
 }
 .compound-inertia-tree-node::before {
@@ -5058,12 +5086,12 @@ body.spring-fresnel-mode #scene-wrap {
   top: -10px;
   left: 50%;
   height: 10px;
-  border-inline-start: 1px solid rgba(23, 63, 53, .2);
+  border-inline-start: 1px solid rgba(197, 168, 128, .4);
   content: '';
 }
 .compound-inertia-tree-node p {
   margin: 0;
-  color: #40544c;
+  color: #c4d0cb;
   font-size: .68rem;
   line-height: 1.5;
 }
@@ -5073,7 +5101,7 @@ body.spring-fresnel-mode #scene-wrap {
   gap: 5px;
   margin-top: 2px;
   padding-top: 6px;
-  border-top: 1px solid rgba(23, 63, 53, .14);
+  border-top: 1px solid rgba(197, 168, 128, .18);
 }
 .compound-inertia-tree-subbranches > div {
   display: grid;
@@ -5081,10 +5109,10 @@ body.spring-fresnel-mode #scene-wrap {
   justify-items: center;
   padding: 5px;
   border-radius: 7px;
-  background: rgba(23, 63, 53, .06);
+  background: rgba(255, 255, 255, .05);
 }
 .compound-inertia-tree-subbranches small {
-  color: #52635b;
+  color: #b6c3be;
   font-size: .65rem;
   line-height: 1.4;
 }
@@ -5118,6 +5146,7 @@ body.spring-fresnel-mode #scene-wrap {
   color: var(--primary-gold-light);
   font-weight: 900;
   text-align: center;
+  direction: ltr;
 }
 .compound-inertia-symbol-key dd {
   margin: 0;
@@ -9457,6 +9486,12 @@ video {
   height: 40px;
 }
 
+/* Slide position counter and swipe hint for wide IΔ trees: phone-only. */
+.symbol-carousel-counter,
+.inertia-tree-hint {
+  display: none;
+}
+
 #app .symbol-carousel-viewport {
   padding: 2px 2px 12px;
 }
@@ -10115,12 +10150,19 @@ video {
     width: 100%;
   }
 
+  /* Phones show a single card at its natural height: no fixed viewport height,
+     no nested vertical scroll, and no horizontal pager under the card. */
   #app .symbol-carousel-viewport {
     order: 1;
     width: 100%;
     max-width: 100%;
-    height: clamp(340px, 62dvh, 520px);
-    padding: 2px 2px 10px;
+    height: auto;
+    padding: 2px 2px 4px;
+    overflow: visible;
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+    touch-action: auto;
+    cursor: default;
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
@@ -10131,17 +10173,146 @@ video {
     height: 0;
   }
 
+  #app .symbol-card-grid {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    direction: rtl;
+  }
+
+  #app .symbol-card-grid .symbol-physics-card,
+  #app .symbol-card-grid .symbol-physics-card.law-physics-card {
+    display: none;
+    flex: none;
+    width: 100%;
+    min-height: 0;
+    scroll-snap-align: none;
+    animation-delay: 0ms;
+  }
+
+  #app .symbol-card-grid .symbol-physics-card.is-active,
+  #app .symbol-card-grid:not(:has(.is-active)) .symbol-physics-card:first-child {
+    display: flex;
+  }
+
+  #app .law-physics-card .symbol-card-law {
+    min-height: 0;
+  }
+
   #app .symbol-carousel-controls {
     order: 2;
     justify-content: center;
-    gap: 14px;
-    margin: 0;
+    gap: 10px;
+    margin: 2px 0 0;
     padding: 0;
   }
 
   #app .symbol-carousel-controls button {
     width: 44px;
     height: 44px;
+  }
+
+  #app .symbol-carousel-counter {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 64px;
+    min-height: 44px;
+    padding: 0 8px;
+    color: #d9d2c4;
+    font-size: .88rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .04em;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  /* Card-level eye toggle: match the green section buttons instead of a stark
+     white circle inside the dark card. */
+  #app .symbol-card-visibility-toggle {
+    border-color: rgba(255, 255, 255, .72);
+    background: linear-gradient(145deg, #1f7667 0%, #174e44 100%);
+    color: #ffffff;
+    box-shadow:
+      0 10px 24px rgba(31, 118, 103, .28),
+      inset 0 1px 0 rgba(255, 255, 255, .48);
+  }
+
+  #app .symbol-card-visibility-toggle:hover {
+    background: linear-gradient(145deg, #248a79 0%, #1a5a4f 100%);
+    box-shadow: 0 12px 26px rgba(31, 118, 103, .34);
+  }
+
+  /* IΔ tree diagrams: keep the wide tree geometry, present it as a framed
+     dark diagram stage that pans horizontally with a subtle gold scrollbar
+     and an explicit swipe hint. */
+  #app .inertia-decomposition,
+  #app .compound-inertia-tree {
+    margin: 4px -2px 0;
+    padding: 10px 6px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+
+  #app .inertia-decomposition {
+    scroll-snap-type: none;
+    scroll-padding-inline-start: 0;
+    gap: 0;
+  }
+
+  #app .inertia-decomposition-component {
+    flex: 0 0 252px;
+    padding: 6px 8px;
+    scroll-snap-align: none;
+  }
+
+  #app .inertia-decomposition-branch {
+    padding: 6px 6px 2px;
+  }
+
+  #app .inertia-decomposition-component p {
+    font-size: .72rem;
+    line-height: 1.6;
+  }
+
+  #app .inertia-decomposition-branch p {
+    font-size: .68rem;
+    line-height: 1.5;
+  }
+
+  /* Root equation of the compound tree must fit the phone width when the
+     tree is centered on it. */
+  #app .compound-inertia-tree-root-equation .katex {
+    font-size: .82em;
+  }
+
+  #app .inertia-tree-hint {
+    display: block;
+    margin: 6px 0 0;
+    color: #b6b3a8;
+    font-size: .7rem;
+    line-height: 1.6;
+    text-align: center;
+  }
+
+  /* Symbol key now sits under the tree at card width, so use two readable
+     columns instead of squeezing four into a narrow phone card. */
+  #app .compound-inertia-symbol-key {
+    margin-top: 10px;
+  }
+
+  #app .compound-inertia-symbol-key dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #app .compound-inertia-symbol-key dt {
+    font-size: .84rem;
+  }
+
+  #app .compound-inertia-symbol-key dd {
+    font-size: .7rem;
+    line-height: 1.6;
   }
 
   #app .symbol-card-condition {
@@ -10166,13 +10337,122 @@ video {
 
   #app .law-search-popover {
     position: fixed;
-    inset: 84px 8px auto 8px;
+    inset: 76px 10px auto 10px;
     z-index: 150;
     width: auto;
     max-width: none;
     max-height: 66dvh;
     overflow-y: auto;
-    box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
+    padding: 12px;
+    border: 1px solid rgba(197, 168, 128, .32);
+    border-radius: 14px;
+    background: #1a1a18;
+    color: #f1ede4;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .62);
+    scrollbar-color: rgba(197, 168, 128, .72) rgba(255, 255, 255, .07);
+  }
+
+  #app .law-search-input {
+    border: 1px solid rgba(197, 168, 128, .32);
+    background: #111110;
+    color: #f5f1e8;
+  }
+
+  #app .law-search-input::placeholder {
+    color: #9a958a;
+  }
+
+  #app .law-search-input:focus {
+    border-color: #c5a880;
+    background: #111110;
+    color: #ffffff;
+    -webkit-text-fill-color: #ffffff;
+    box-shadow: 0 0 0 2px rgba(197, 168, 128, .22);
+  }
+
+  #app .law-search-clear {
+    border-color: rgba(197, 168, 128, .28);
+    background: rgba(197, 168, 128, .1);
+    color: #e8cfa0;
+  }
+
+  #app .law-search-clear:hover {
+    background: rgba(197, 168, 128, .2);
+    color: #ffffff;
+  }
+
+  #app .law-search-results {
+    scrollbar-color: rgba(197, 168, 128, .72) rgba(255, 255, 255, .07);
+  }
+
+  #app .law-search-results .law-search-result {
+    border: 1px solid rgba(197, 168, 128, .2);
+    border-top: 3px solid #c5a880;
+    background: rgba(255, 255, 255, .05);
+    color: #f1ede4;
+  }
+
+  #app .law-search-results .law-search-result:hover {
+    border-color: rgba(197, 168, 128, .4);
+    background: rgba(197, 168, 128, .14);
+  }
+
+  #app .law-search-results .law-search-result:nth-child(3n + 2) {
+    border-top-color: #38bdf8;
+    background: rgba(56, 189, 248, .07);
+  }
+
+  #app .law-search-results .law-search-result:nth-child(3n + 2):hover {
+    background: rgba(56, 189, 248, .14);
+  }
+
+  #app .law-search-results .law-search-result:nth-child(3n) {
+    border-top-color: #c5a880;
+    background: rgba(197, 168, 128, .07);
+  }
+
+  #app .law-search-results .law-search-result:nth-child(3n):hover {
+    background: rgba(197, 168, 128, .16);
+  }
+
+  #app .law-search-results .law-search-result.is-selected,
+  #app .law-search-results .law-search-result:nth-child(3n + 2).is-selected,
+  #app .law-search-results .law-search-result:nth-child(3n).is-selected {
+    border-color: rgba(197, 168, 128, .45);
+    border-top-color: #e8cfa0;
+    background: rgba(197, 168, 128, .18);
+    box-shadow: inset 3px 0 0 #e8cfa0;
+  }
+
+  #app .law-search-result-check {
+    border-color: rgba(197, 168, 128, .35);
+    background: rgba(255, 255, 255, .06);
+    color: #e8cfa0;
+  }
+
+  #app .law-search-result.is-selected .law-search-result-check {
+    background: #c5a880;
+    color: #141414;
+  }
+
+  #app .law-search-result-symbol {
+    border-color: rgba(197, 168, 128, .28);
+    background: rgba(197, 168, 128, .1);
+    color: #7dd3fc;
+    font-family: KaTeX_Main, 'Times New Roman', serif;
+  }
+
+  #app .law-search-result-copy strong {
+    color: #f5f1e8;
+  }
+
+  #app .law-search-result-copy small {
+    background: rgba(197, 168, 128, .12);
+    color: #d5c9b3;
+  }
+
+  #app .law-search-results > span {
+    color: #d5c9b3;
   }
 
   /* ---------- Accordion panels (theory / problems / MCQ) ---------- */
