@@ -1,6 +1,13 @@
 const STORAGE_KEY = 'pendulum-session-preferences';
 const MODES = new Set(['all', 'spring', 'torsion', 'simple', 'compound']);
 const PLAYBACK_SPEEDS = new Set([0.25, 0.5, 1, 2]);
+const APPEARANCES = new Set(['classic', 'ivory-forest', 'mist-blue', 'midnight-teal']);
+const APPEARANCE_SCENE_COLORS = Object.freeze({
+  classic: Object.freeze({ background: '#d8ddd3', fog: '#d8ddd3' }),
+  'ivory-forest': Object.freeze({ background: '#f1eee5', fog: '#f1eee5' }),
+  'mist-blue': Object.freeze({ background: '#e9f1f3', fog: '#e9f1f3' }),
+  'midnight-teal': Object.freeze({ background: '#dfe9e8', fog: '#dfe9e8' }),
+});
 const PARAMETER_KEYS = {
   spring: ['m', 'k', 'Xmax', 'phi'],
   torsion: ['M', 'L', 'm', 'r', 'k', 'thetaMax'],
@@ -9,7 +16,7 @@ const PARAMETER_KEYS = {
 };
 
 function defaultPreferences() {
-  return { activeMode: 'spring', playbackSpeed: 1, parameters: {} };
+  return { activeMode: 'spring', playbackSpeed: 1, appearance: 'classic', parameters: {} };
 }
 
 function normalizePreferences(value) {
@@ -28,8 +35,35 @@ function normalizePreferences(value) {
   return {
     activeMode: MODES.has(value.activeMode) ? value.activeMode : 'spring',
     playbackSpeed: PLAYBACK_SPEEDS.has(value.playbackSpeed) ? value.playbackSpeed : 1,
+    appearance: APPEARANCES.has(value.appearance) ? value.appearance : 'classic',
     parameters,
   };
+}
+
+export function getAppearanceSceneColors(appearance) {
+  return APPEARANCE_SCENE_COLORS[APPEARANCES.has(appearance) ? appearance : 'classic'];
+}
+
+export function applyAppearance(appearance, root = globalThis.document?.documentElement) {
+  const selectedAppearance = APPEARANCES.has(appearance) ? appearance : 'classic';
+  if (root?.dataset) {
+    root.dataset.appearance = selectedAppearance;
+    const themeColors = {
+      classic: '#080808',
+      'ivory-forest': '#f5f2e9',
+      'mist-blue': '#eef3f6',
+      'midnight-teal': '#111e27',
+    };
+    root.ownerDocument?.querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', themeColors[selectedAppearance]);
+    const view = root.ownerDocument?.defaultView;
+    if (view?.CustomEvent) {
+      view.dispatchEvent(new view.CustomEvent('appearancechange', {
+        detail: { appearance: selectedAppearance },
+      }));
+    }
+  }
+  return selectedAppearance;
 }
 
 export function readSessionPreferences(storage = null) {

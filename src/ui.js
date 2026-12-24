@@ -30,7 +30,7 @@ import { gsap } from 'gsap';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { ACCESS_CODE_COUNT, createLocalAccessManager } from './access-codes.js';
-import { saveSessionPreferences } from './session-preferences.js';
+import { applyAppearance, saveSessionPreferences } from './session-preferences.js';
 
 const equationResizeObservers = new WeakMap();
 const equationVisibilityObservers = new WeakMap();
@@ -2330,6 +2330,7 @@ export function createUI(pendulums, actions, preferences = null) {
   const app = document.querySelector('#app');
   if (!app) throw new Error('The application root element #app is missing.');
   const accessManager = createLocalAccessManager();
+  let appearance = applyAppearance(preferences?.appearance);
 
   app.innerHTML = `
     <div class="app-shell">
@@ -2359,6 +2360,29 @@ export function createUI(pendulums, actions, preferences = null) {
           <img class="brand-mark" src="${import.meta.env.BASE_URL}elite-icon.svg" width="52" height="52" alt="" aria-hidden="true" />
           <div><h1>مختبر النواسات الأربع</h1><p>فجر الـ600 · مختبر فيزياء تفاعلي</p></div>
         </div>
+        <details class="appearance-picker" id="appearance-picker">
+          <summary class="appearance-toggle" aria-label="اختيار المظهر اللوني" title="اختيار المظهر اللوني">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M12 3a9 9 0 1 0 0 18h1.2a2 2 0 0 0 1.4-3.4 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.7-4-8.5-9-8.5Z" />
+              <circle cx="7.5" cy="10" r="1" /><circle cx="10" cy="6.8" r="1" /><circle cx="15" cy="7.5" r="1" />
+            </svg>
+          </summary>
+          <div class="appearance-menu" role="group" aria-label="المظاهر اللونية">
+            <p class="appearance-menu-title">اختر المظهر</p>
+            <button type="button" class="appearance-option" data-appearance="classic" aria-pressed="false">
+              <span class="appearance-swatch appearance-swatch-classic" aria-hidden="true"></span><span>أسود وذهبي</span><span class="appearance-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="appearance-option" data-appearance="ivory-forest" aria-pressed="false">
+              <span class="appearance-swatch appearance-swatch-ivory" aria-hidden="true"></span><span>ورق عاجي وأخضر غابي</span><span class="appearance-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="appearance-option" data-appearance="mist-blue" aria-pressed="false">
+              <span class="appearance-swatch appearance-swatch-mist" aria-hidden="true"></span><span>ضباب أزرق وبترولي</span><span class="appearance-check" aria-hidden="true">✓</span>
+            </button>
+            <button type="button" class="appearance-option" data-appearance="midnight-teal" aria-pressed="false">
+              <span class="appearance-swatch appearance-swatch-midnight" aria-hidden="true"></span><span>ليل كحلي وتركواز</span><span class="appearance-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+        </details>
         <button class="menu-toggle" id="menu-toggle" type="button" aria-expanded="false" aria-controls="pendulum-rail" aria-label="فتح قائمة النواسات">
           ${iconSvg('menu')}
         </button>
@@ -3791,6 +3815,7 @@ export function createUI(pendulums, actions, preferences = null) {
   const playbackSpeeds = [0.25, 0.5, 1, 2];
   const state = {
     activeMode: initialMode,
+    appearance,
     play: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     playbackSpeed: playbackSpeeds.includes(preferences?.playbackSpeed) ? preferences.playbackSpeed : 1,
     showForces: true,
@@ -3814,9 +3839,35 @@ export function createUI(pendulums, actions, preferences = null) {
     saveSessionPreferences({
       activeMode: state.activeMode,
       playbackSpeed: state.playbackSpeed,
+      appearance: state.appearance,
       parameters,
     });
   };
+  const appearancePicker = app.querySelector('#appearance-picker');
+  const appearanceButtons = [...appearancePicker.querySelectorAll('[data-appearance]')];
+  const syncAppearanceButtons = () => {
+    appearanceButtons.forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.appearance === state.appearance));
+    });
+  };
+  syncAppearanceButtons();
+  appearanceButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      state.appearance = applyAppearance(button.dataset.appearance);
+      syncAppearanceButtons();
+      appearancePicker.open = false;
+      savePreferencesNow();
+    });
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!appearancePicker.contains(event.target)) appearancePicker.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && appearancePicker.open) {
+      appearancePicker.open = false;
+      appearancePicker.querySelector('summary').focus();
+    }
+  });
   const schedulePreferencesSave = () => {
     window.clearTimeout(preferencesSaveTimeout);
     preferencesSaveTimeout = window.setTimeout(savePreferencesNow, 180);

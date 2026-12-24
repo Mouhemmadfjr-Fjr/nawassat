@@ -7,6 +7,13 @@
       (() => {
         const root = document.documentElement;
         const connection = navigator.connection;
+        try {
+          const preferences = JSON.parse(localStorage.getItem('pendulum-session-preferences') || 'null');
+          const appearances = ['classic', 'ivory-forest', 'mist-blue', 'midnight-teal'];
+          if (appearances.includes(preferences?.appearance)) root.dataset.appearance = preferences.appearance;
+        } catch {
+          // Keep the default appearance when saved preferences are unavailable or invalid.
+        }
         const enableLiteMode = () => {
           if (root.classList.contains('lite')) return;
           root.classList.add('lite');

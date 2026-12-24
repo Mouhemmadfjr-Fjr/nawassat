@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readSessionPreferences, saveSessionPreferences } from './session-preferences.js';
+import {
+  applyAppearance,
+  getAppearanceSceneColors,
+  readSessionPreferences,
+  saveSessionPreferences,
+} from './session-preferences.js';
 
 function createStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -15,6 +20,7 @@ test('session preferences preserve the selected mode, speed, and finite model pa
   const preferences = {
     activeMode: 'torsion',
     playbackSpeed: 0.5,
+    appearance: 'mist-blue',
     parameters: { torsion: { M: 0.22, r: 0.31, extra: 99, k: Infinity } },
   };
 
@@ -22,8 +28,37 @@ test('session preferences preserve the selected mode, speed, and finite model pa
   assert.deepEqual(readSessionPreferences(storage), {
     activeMode: 'torsion',
     playbackSpeed: 0.5,
+    appearance: 'mist-blue',
     parameters: { torsion: { M: 0.22, r: 0.31 } },
   });
+});
+
+test('each appearance maps to a neutral Three.js scene backdrop', () => {
+  assert.deepEqual(getAppearanceSceneColors('classic'), {
+    background: '#d8ddd3',
+    fog: '#d8ddd3',
+  });
+  assert.deepEqual(getAppearanceSceneColors('ivory-forest'), {
+    background: '#f1eee5',
+    fog: '#f1eee5',
+  });
+  assert.deepEqual(getAppearanceSceneColors('mist-blue'), {
+    background: '#e9f1f3',
+    fog: '#e9f1f3',
+  });
+  assert.deepEqual(getAppearanceSceneColors('midnight-teal'), {
+    background: '#dfe9e8',
+    fog: '#dfe9e8',
+  });
+});
+
+test('appearance selection updates the root and rejects unknown themes', () => {
+  const root = { dataset: {} };
+
+  assert.equal(applyAppearance('mist-blue', root), 'mist-blue');
+  assert.equal(root.dataset.appearance, 'mist-blue');
+  assert.equal(applyAppearance('not-a-theme', root), 'classic');
+  assert.equal(root.dataset.appearance, 'classic');
 });
 
 test('invalid saved preferences fall back safely', () => {
@@ -31,6 +66,7 @@ test('invalid saved preferences fall back safely', () => {
     'pendulum-session-preferences': JSON.stringify({
       activeMode: 'unknown',
       playbackSpeed: 99,
+      appearance: 'not-a-theme',
       parameters: { spring: { m: 'not-a-number', unexpected: 12 } },
     }),
   });
@@ -38,6 +74,7 @@ test('invalid saved preferences fall back safely', () => {
   assert.deepEqual(readSessionPreferences(storage), {
     activeMode: 'spring',
     playbackSpeed: 1,
+    appearance: 'classic',
     parameters: {},
   });
 });

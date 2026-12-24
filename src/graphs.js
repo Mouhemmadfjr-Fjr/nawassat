@@ -86,6 +86,17 @@ export function createSpringGraphs(root, spring) {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Unable to create a canvas context for spring graphs.');
   const chartCanvas = root.querySelector('#spring-chartjs-canvas');
+  const chartTheme = () => {
+    const style = getComputedStyle(root);
+    return {
+      primary: style.getPropertyValue('--graph-primary').trim() || '#c5a880',
+      fill: style.getPropertyValue('--graph-fill').trim() || 'rgba(197,168,128,.12)',
+      axis: style.getPropertyValue('--graph-axis').trim() || '#a7a7a7',
+      grid: style.getPropertyValue('--graph-grid').trim() || 'rgba(255,255,255,.08)',
+      text: style.getPropertyValue('--graph-text').trim() || '#a7a7a7',
+    };
+  };
+  const initialChartTheme = chartTheme();
   const chart = new Chart(chartCanvas, {
     type: 'line',
     data: {
@@ -93,8 +104,8 @@ export function createSpringGraphs(root, spring) {
       datasets: [{
         label: 'x̄(t)',
         data: [],
-        borderColor: '#c5a880',
-        backgroundColor: 'rgba(197,168,128,.12)',
+        borderColor: initialChartTheme.primary,
+        backgroundColor: initialChartTheme.fill,
         borderWidth: 2,
         pointRadius: 0,
         tension: 0.28,
@@ -105,13 +116,24 @@ export function createSpringGraphs(root, spring) {
       maintainAspectRatio: false,
       animation: { duration: 180 },
       plugins: {
-        legend: { labels: { color: '#a7a7a7', font: { family: 'Cairo' } } },
+        legend: { labels: { color: initialChartTheme.text, font: { family: 'Cairo' } } },
       },
       scales: {
-        x: { ticks: { color: '#808080' }, grid: { color: 'rgba(255,255,255,.08)' } },
-        y: { ticks: { color: '#808080' }, grid: { color: 'rgba(255,255,255,.08)' } },
+        x: { ticks: { color: initialChartTheme.axis }, grid: { color: initialChartTheme.grid } },
+        y: { ticks: { color: initialChartTheme.axis }, grid: { color: initialChartTheme.grid } },
       },
     },
+  });
+  window.addEventListener('appearancechange', () => {
+    const nextTheme = chartTheme();
+    chart.data.datasets[0].borderColor = nextTheme.primary;
+    chart.data.datasets[0].backgroundColor = nextTheme.fill;
+    chart.options.plugins.legend.labels.color = nextTheme.text;
+    Object.values(chart.options.scales).forEach((scale) => {
+      scale.ticks.color = nextTheme.axis;
+      scale.grid.color = nextTheme.grid;
+    });
+    chart.update('none');
   });
   const tooltip = root.querySelector('.spring-chart-tooltip');
   const tableBody = root.querySelector('tbody');

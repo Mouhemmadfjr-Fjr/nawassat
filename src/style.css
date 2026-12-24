@@ -11328,3 +11328,506 @@ video {
     font-size: 1rem;
   }
 }
+
+/* Appearance picker */
+.appearance-picker {
+  position: absolute;
+  z-index: 30;
+  top: 50%;
+  left: 80px;
+  margin: 0;
+  transform: translateY(-50%);
+}
+
+.appearance-picker > summary {
+  list-style: none;
+}
+
+.appearance-picker > summary::-webkit-details-marker {
+  display: none;
+}
+
+.appearance-toggle {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: #101010;
+  color: var(--ui-gold-light);
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.appearance-toggle:hover,
+.appearance-picker[open] .appearance-toggle {
+  border-color: var(--ui-gold-border);
+  background: var(--ui-card-hover);
+  transform: translateY(-1px);
+}
+
+.appearance-toggle:focus-visible,
+.appearance-option:focus-visible {
+  outline: 2px solid var(--ui-gold-light);
+  outline-offset: 3px;
+}
+
+.appearance-toggle svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.appearance-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 10px);
+  inset-inline-end: 0;
+  z-index: 80;
+  display: grid;
+  gap: 5px;
+  width: min(286px, calc(100vw - 28px));
+  padding: 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: #141414;
+  color: #f5f5f5;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .34);
+}
+
+.appearance-menu-title {
+  margin: 2px 8px 6px;
+  color: var(--ui-muted);
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.appearance-option {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.appearance-option:hover,
+.appearance-option[aria-pressed="true"] {
+  border-color: var(--ui-gold-border);
+  background: var(--ui-gold-muted);
+}
+
+.appearance-swatch {
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(127, 127, 127, .35);
+  border-radius: 8px;
+}
+
+.appearance-swatch-classic { background: linear-gradient(135deg, #080808 0 52%, #c5a880 52%); }
+.appearance-swatch-ivory { background: linear-gradient(135deg, #f5f2e9 0 52%, #315f4d 52%); }
+.appearance-swatch-mist { background: linear-gradient(135deg, #eef3f6 0 52%, #286477 52%); }
+.appearance-swatch-midnight { background: linear-gradient(135deg, #111e27 0 52%, #65c7b5 52%); }
+
+.appearance-check {
+  color: var(--ui-gold-light);
+  opacity: 0;
+}
+
+.appearance-option[aria-pressed="true"] .appearance-check {
+  opacity: 1;
+}
+
+/* User-selectable palettes. The classic appearance remains the existing default. */
+:root[data-appearance="ivory-forest"] {
+  color-scheme: light;
+  --app-page: #f5f2e9;
+  --app-card: #fffdf7;
+  --app-panel: #f9f7f0;
+  --app-text: #29352f;
+  --app-muted: #647168;
+  --app-accent: #315f4d;
+  --app-accent-light: #547563;
+  --app-accent-ink: #fffdf7;
+  --app-border: rgba(49, 95, 77, .2);
+  --app-hover: #edf2e9;
+  --app-stage: #f1eee5;
+  --bg: var(--app-page);
+  --panel: var(--app-card);
+  --line: var(--app-border);
+  --text: var(--app-text);
+  --soft: var(--app-muted);
+  --primary: var(--app-accent);
+  --bg-deep: var(--app-page);
+  --bg-card: var(--app-card);
+  --bg-soft: var(--app-panel);
+  --text-primary: var(--app-text);
+  --text-muted: var(--app-muted);
+  --text-subtle: #78827b;
+  --primary-black: #29352f;
+  --primary-gold: var(--app-accent);
+  --primary-gold-light: var(--app-accent-light);
+  --border-gold: var(--app-border);
+  --border-gold-strong: rgba(49, 95, 77, .38);
+  --border-subtle: rgba(41, 53, 47, .12);
+  --shadow: rgba(41, 53, 47, .1);
+  --ui-gold: var(--app-accent);
+  --ui-gold-light: var(--app-accent-light);
+  --ui-gold-muted: rgba(49, 95, 77, .1);
+  --ui-gold-border: rgba(49, 95, 77, .3);
+  --ui-card-hover: #edf2e9;
+  --ui-muted: #647168;
+  --ui-border: rgba(49, 95, 77, .2);
+  --graph-axis: #647168;
+  --graph-grid: rgba(62, 83, 72, .18);
+  --graph-text: #52635b;
+  --graph-primary: #315f4d;
+  --graph-secondary: #b4773d;
+  --graph-reference: #3d8666;
+  --graph-cursor: #a56d32;
+}
+
+:root[data-appearance="mist-blue"] {
+  color-scheme: light;
+  --app-page: #eef3f6;
+  --app-card: #fbfdff;
+  --app-panel: #f5f9fb;
+  --app-text: #26343a;
+  --app-muted: #617179;
+  --app-accent: #286477;
+  --app-accent-light: #56879a;
+  --app-accent-ink: #ffffff;
+  --app-border: rgba(40, 100, 119, .2);
+  --app-hover: #e5eef2;
+  --app-stage: #e9f1f3;
+  --bg: var(--app-page);
+  --panel: var(--app-card);
+  --line: var(--app-border);
+  --text: var(--app-text);
+  --soft: var(--app-muted);
+  --primary: var(--app-accent);
+  --bg-deep: var(--app-page);
+  --bg-card: var(--app-card);
+  --bg-soft: var(--app-panel);
+  --text-primary: var(--app-text);
+  --text-muted: var(--app-muted);
+  --text-subtle: #71818a;
+  --primary-black: #26343a;
+  --primary-gold: var(--app-accent);
+  --primary-gold-light: var(--app-accent-light);
+  --border-gold: var(--app-border);
+  --border-gold-strong: rgba(40, 100, 119, .38);
+  --border-subtle: rgba(38, 52, 58, .12);
+  --shadow: rgba(35, 57, 68, .1);
+  --ui-gold: var(--app-accent);
+  --ui-gold-light: var(--app-accent-light);
+  --ui-gold-muted: rgba(40, 100, 119, .1);
+  --ui-gold-border: rgba(40, 100, 119, .3);
+  --ui-card-hover: #e5eef2;
+  --ui-muted: #617179;
+  --ui-border: rgba(40, 100, 119, .2);
+  --graph-axis: #617179;
+  --graph-grid: rgba(63, 94, 107, .18);
+  --graph-text: #52656e;
+  --graph-primary: #286477;
+  --graph-secondary: #b66778;
+  --graph-reference: #43856e;
+  --graph-cursor: #a66d38;
+}
+
+:root[data-appearance="midnight-teal"] {
+  color-scheme: dark;
+  --app-page: #111e27;
+  --app-card: #1a2a35;
+  --app-panel: #172631;
+  --app-text: #ecf5f2;
+  --app-muted: #adc0c1;
+  --app-accent: #65c7b5;
+  --app-accent-light: #a0e3d7;
+  --app-accent-ink: #10251f;
+  --app-border: rgba(137, 199, 188, .22);
+  --app-hover: #203642;
+  --app-stage: #dfe9e8;
+  --bg: var(--app-page);
+  --panel: var(--app-card);
+  --line: var(--app-border);
+  --text: var(--app-text);
+  --soft: var(--app-muted);
+  --primary: var(--app-accent);
+  --bg-deep: var(--app-page);
+  --bg-card: var(--app-card);
+  --bg-soft: var(--app-panel);
+  --text-primary: var(--app-text);
+  --text-muted: var(--app-muted);
+  --text-subtle: #8ca3a6;
+  --primary-black: #10251f;
+  --primary-gold: var(--app-accent);
+  --primary-gold-light: var(--app-accent-light);
+  --border-gold: var(--app-border);
+  --border-gold-strong: rgba(137, 199, 188, .38);
+  --border-subtle: rgba(227, 242, 239, .1);
+  --shadow: rgba(0, 0, 0, .28);
+  --ui-gold: var(--app-accent);
+  --ui-gold-light: var(--app-accent-light);
+  --ui-gold-muted: rgba(101, 199, 181, .12);
+  --ui-gold-border: rgba(137, 199, 188, .32);
+  --ui-card-hover: #203642;
+  --ui-muted: #adc0c1;
+  --ui-border: rgba(137, 199, 188, .22);
+  --graph-axis: #a9c2c2;
+  --graph-grid: rgba(218, 237, 234, .16);
+  --graph-text: #bed0cf;
+  --graph-primary: #65c7b5;
+  --graph-secondary: #e2bd74;
+  --graph-reference: #76c895;
+  --graph-cursor: #f0bf72;
+}
+
+html[data-appearance="ivory-forest"],
+html[data-appearance="ivory-forest"] body,
+html[data-appearance="mist-blue"],
+html[data-appearance="mist-blue"] body,
+html[data-appearance="midnight-teal"],
+html[data-appearance="midnight-teal"] body {
+  background-color: var(--app-page) !important;
+  background-image: none !important;
+  color: var(--app-text);
+}
+
+html[data-appearance="ivory-forest"] body,
+html[data-appearance="mist-blue"] body {
+  background-image: radial-gradient(ellipse at 12% 0, rgba(255, 255, 255, .76), transparent 34rem) !important;
+}
+
+html[data-appearance="midnight-teal"] body {
+  background-image: radial-gradient(ellipse at 12% 0, rgba(101, 199, 181, .09), transparent 34rem) !important;
+}
+
+html[data-appearance="ivory-forest"] :is(.topbar, .hero, .scene-panel, .panel, .einstein-card, .pendulum-rail, .control-group, .control, .source-law-card, .law-columns > div, .stat-box, .info-box, .scene-key, .spring-graphs, .spring-qa-group, .spring-qa-list > li, .chartjs-wrap),
+html[data-appearance="mist-blue"] :is(.topbar, .hero, .scene-panel, .panel, .einstein-card, .pendulum-rail, .control-group, .control, .source-law-card, .law-columns > div, .stat-box, .info-box, .scene-key, .spring-graphs, .spring-qa-group, .spring-qa-list > li, .chartjs-wrap),
+html[data-appearance="midnight-teal"] :is(.topbar, .hero, .scene-panel, .panel, .einstein-card, .pendulum-rail, .control-group, .control, .source-law-card, .law-columns > div, .stat-box, .info-box, .scene-key, .spring-graphs, .spring-qa-group, .spring-qa-list > li, .chartjs-wrap) {
+  border-color: var(--app-border);
+  background: var(--app-card);
+  color: var(--app-text);
+  box-shadow: 0 12px 30px var(--shadow);
+}
+
+html[data-appearance="ivory-forest"] .hero,
+html[data-appearance="mist-blue"] .hero,
+html[data-appearance="midnight-teal"] .hero {
+  background: linear-gradient(135deg, var(--app-card), var(--app-panel));
+}
+
+html[data-appearance="ivory-forest"] :is(.control-group, .control, .stat-box, .info-box, .spring-qa-group, .spring-qa-list > li, .chartjs-wrap),
+html[data-appearance="mist-blue"] :is(.control-group, .control, .stat-box, .info-box, .spring-qa-group, .spring-qa-list > li, .chartjs-wrap) {
+  background: var(--app-panel);
+  box-shadow: none;
+}
+
+html[data-appearance="midnight-teal"] :is(.control-group, .control, .stat-box, .info-box, .spring-qa-group, .spring-qa-list > li, .chartjs-wrap) {
+  background: var(--app-panel);
+  box-shadow: none;
+}
+
+html[data-appearance="ivory-forest"] :is(.brand h1, .hero h2, .scene-header h3, .panel h3, .rail-heading, .spring-qa-question, .spring-qa-problem-statement p, .spring-qa-problem-requirements, .control-group summary, .label-row, .comparison-heading h5, .stat-box .value, .stat-box .key, .scene-key-title, .law-table, .law-table th, .law-table td, .spring-table, .spring-table th, .spring-table td),
+html[data-appearance="mist-blue"] :is(.brand h1, .hero h2, .scene-header h3, .panel h3, .rail-heading, .spring-qa-question, .spring-qa-problem-statement p, .spring-qa-problem-requirements, .control-group summary, .label-row, .comparison-heading h5, .stat-box .value, .stat-box .key, .scene-key-title, .law-table, .law-table th, .law-table td, .spring-table, .spring-table th, .spring-table td) {
+  color: var(--app-text);
+}
+
+html[data-appearance="ivory-forest"] :is(.brand p, .hero p, .einstein-name, .einstein-note, .source-law-card, .comparison-heading p, .comparison-selectors label, .spring-qa-intro, .spring-qa-problem-source-title, .key-item, .stat-box .key, .info-box, footer),
+html[data-appearance="mist-blue"] :is(.brand p, .hero p, .einstein-name, .einstein-note, .source-law-card, .comparison-heading p, .comparison-selectors label, .spring-qa-intro, .spring-qa-problem-source-title, .key-item, .stat-box .key, .info-box, footer),
+html[data-appearance="midnight-teal"] :is(.brand p, .hero p, .einstein-name, .einstein-note, .source-law-card, .comparison-heading p, .comparison-selectors label, .spring-qa-intro, .spring-qa-problem-source-title, .key-item, .stat-box .key, .info-box, footer) {
+  color: var(--app-muted);
+}
+
+html[data-appearance="ivory-forest"] :is(.hero h2 span, .eyebrow, .eyebrow-dot, .einstein-label, .comparison-kicker, .stat-group h4, .theory-group h4, .control output, .law-equation, .comparison-status, .comparison-icon, .scene-key-title, .symbol-guide-section h4, .symbol-guide-law),
+html[data-appearance="mist-blue"] :is(.hero h2 span, .eyebrow, .eyebrow-dot, .einstein-label, .comparison-kicker, .stat-group h4, .theory-group h4, .control output, .law-equation, .comparison-status, .comparison-icon, .scene-key-title, .symbol-guide-section h4, .symbol-guide-law),
+html[data-appearance="midnight-teal"] :is(.hero h2 span, .eyebrow, .eyebrow-dot, .einstein-label, .comparison-kicker, .stat-group h4, .theory-group h4, .control output, .law-equation, .comparison-status, .comparison-icon, .scene-key-title, .symbol-guide-section h4, .symbol-guide-law) {
+  color: var(--app-accent);
+}
+
+html[data-appearance="ivory-forest"] :is(.nav-tab, .rail-tab, .spring-graph-tabs button, .comparison-selectors select, .icon-tool, .appearance-toggle),
+html[data-appearance="mist-blue"] :is(.nav-tab, .rail-tab, .spring-graph-tabs button, .comparison-selectors select, .icon-tool, .appearance-toggle),
+html[data-appearance="midnight-teal"] :is(.nav-tab, .rail-tab, .spring-graph-tabs button, .comparison-selectors select, .icon-tool, .appearance-toggle) {
+  border-color: var(--app-border);
+  background: var(--app-panel);
+  color: var(--app-text);
+}
+
+html[data-appearance="ivory-forest"] :is(.nav-tab.active, .rail-tab.active, .spring-graph-tabs button[aria-selected="true"]),
+html[data-appearance="mist-blue"] :is(.nav-tab.active, .rail-tab.active, .spring-graph-tabs button[aria-selected="true"]),
+html[data-appearance="midnight-teal"] :is(.nav-tab.active, .rail-tab.active, .spring-graph-tabs button[aria-selected="true"]) {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--app-accent-ink);
+}
+
+html[data-appearance="ivory-forest"] :is(.tool-btn, .comparison-action, .appearance-menu),
+html[data-appearance="mist-blue"] :is(.tool-btn, .comparison-action, .appearance-menu),
+html[data-appearance="midnight-teal"] :is(.tool-btn, .comparison-action, .appearance-menu) {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--app-accent-ink);
+}
+
+html[data-appearance="ivory-forest"] :is(.tool-btn.secondary, .tool-btn.accent, .comparison-action.secondary),
+html[data-appearance="mist-blue"] :is(.tool-btn.secondary, .tool-btn.accent, .comparison-action.secondary),
+html[data-appearance="midnight-teal"] :is(.tool-btn.secondary, .tool-btn.accent, .comparison-action.secondary) {
+  border-color: var(--app-border);
+  background: var(--app-panel);
+  color: var(--app-accent);
+}
+
+html[data-appearance="ivory-forest"] :is(.appearance-menu, .appearance-option),
+html[data-appearance="mist-blue"] :is(.appearance-menu, .appearance-option),
+html[data-appearance="midnight-teal"] :is(.appearance-menu, .appearance-option) {
+  color: var(--app-text);
+}
+
+html[data-appearance="ivory-forest"] .appearance-option[aria-pressed="true"],
+html[data-appearance="mist-blue"] .appearance-option[aria-pressed="true"],
+html[data-appearance="midnight-teal"] .appearance-option[aria-pressed="true"] {
+  border-color: var(--app-border);
+  background: color-mix(in srgb, var(--app-accent) 12%, var(--app-card));
+}
+
+html[data-appearance="ivory-forest"] #scene-wrap { background: radial-gradient(circle at 50% 38%, #fffdf7 0, #f5f2e9 62%, #e9e5d9 100%); }
+html[data-appearance="mist-blue"] #scene-wrap { background: radial-gradient(circle at 50% 38%, #fbfdff 0, #eef3f6 62%, #dfe9ee 100%); }
+html[data-appearance="midnight-teal"] #scene-wrap { background: radial-gradient(circle at 50% 38%, #edf4f2 0, #dfe9e8 62%, #cbd9d7 100%); }
+
+html[data-appearance="ivory-forest"] .pendulum-rail,
+html[data-appearance="mist-blue"] .pendulum-rail,
+html[data-appearance="midnight-teal"] .pendulum-rail {
+  background: var(--app-card);
+}
+
+html[data-appearance="ivory-forest"] .appearance-menu,
+html[data-appearance="mist-blue"] .appearance-menu,
+html[data-appearance="midnight-teal"] .appearance-menu {
+  background: var(--app-card);
+  color: var(--app-text);
+}
+
+html[data-appearance="ivory-forest"] .spring-mcq-radio-mark.is-correct,
+html[data-appearance="mist-blue"] .spring-mcq-radio-mark.is-correct,
+html[data-appearance="midnight-teal"] .spring-mcq-radio-mark.is-correct { border-color: #16835d; color: #16835d; }
+html[data-appearance="ivory-forest"] .spring-mcq-radio-mark.is-incorrect,
+html[data-appearance="mist-blue"] .spring-mcq-radio-mark.is-incorrect,
+html[data-appearance="midnight-teal"] .spring-mcq-radio-mark.is-incorrect { border-color: #bf4949; color: #bf4949; }
+
+html[data-appearance="ivory-forest"] .spring-graphs {
+  --graph-axis: #647168;
+  --graph-grid: rgba(62, 83, 72, .18);
+  --graph-text: #52635b;
+  --graph-primary: #315f4d;
+  --graph-secondary: #b4773d;
+  --graph-reference: #3d8666;
+  --graph-cursor: #a56d32;
+  --graph-fill: rgba(49, 95, 77, .12);
+}
+
+html[data-appearance="mist-blue"] .spring-graphs {
+  --graph-axis: #617179;
+  --graph-grid: rgba(63, 94, 107, .18);
+  --graph-text: #52656e;
+  --graph-primary: #286477;
+  --graph-secondary: #b66778;
+  --graph-reference: #43856e;
+  --graph-cursor: #a66d38;
+  --graph-fill: rgba(40, 100, 119, .12);
+}
+
+html[data-appearance="midnight-teal"] .spring-graphs {
+  --graph-axis: #a9c2c2;
+  --graph-grid: rgba(218, 237, 234, .16);
+  --graph-text: #bed0cf;
+  --graph-primary: #65c7b5;
+  --graph-secondary: #e2bd74;
+  --graph-reference: #76c895;
+  --graph-cursor: #f0bf72;
+  --graph-fill: rgba(101, 199, 181, .14);
+}
+
+html[data-appearance]:not([data-appearance="classic"]) :is(
+  .scene-header-action,
+  .scene-controls-toggle,
+  .period-menu > summary,
+  .period-buttons button,
+  .phase-preset,
+  .phase-apply,
+  .motion-toolbar .icon-tool,
+  .camera-toolbar .icon-tool,
+  .extra-tools-panel .icon-tool
+) {
+  border-color: var(--app-border);
+  background: var(--app-panel);
+  color: var(--app-text);
+}
+
+html[data-appearance]:not([data-appearance="classic"]) :is(
+  .scene-controls-panel,
+  .motion-control-dock,
+  .time-axis,
+  .extra-tools-panel,
+  .period-menu,
+  .period-buttons
+) {
+  border-color: var(--app-border);
+  background: var(--app-card);
+  color: var(--app-text);
+}
+
+html[data-appearance]:not([data-appearance="classic"]) :is(
+  .scene-header-action.is-active,
+  .scene-controls-toggle[aria-expanded="true"],
+  .icon-tool[aria-pressed="true"]
+) {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--app-accent-ink);
+}
+
+html[data-appearance]:not([data-appearance="classic"]) :is(
+  .scene-controls-panel .tool-section h4,
+  .time-axis-head,
+  .time-axis-head output,
+  .period-menu > summary,
+  .extra-tools-panel .tool-section h4
+) {
+  color: var(--app-text);
+}
+
+html[data-appearance]:not([data-appearance="classic"]) :is(
+  .spring-mcq-option,
+  .spring-qa-problem-statement,
+  .spring-qa-problem-requirements,
+  .spring-qa-problem-plan
+) {
+  border-color: var(--app-border);
+  background: color-mix(in srgb, var(--app-accent) 7%, var(--app-card));
+  color: var(--app-text);
+}
+
+@media (max-width: 600px) {
+  .appearance-picker {
+    position: relative;
+    top: auto;
+    left: auto;
+    margin-inline-start: 0;
+    transform: none;
+  }
+  .appearance-menu { inset-inline-end: 0; }
+}

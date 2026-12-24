@@ -19,10 +19,15 @@ import { createVoxelRoomAsync, disposeVoxelRoom } from './game/voxel-room.js';
 import { mountMobileControls } from './game/game-ui.js';
 import { gsap } from 'gsap';
 import { showPwaInstallNotice } from './pwa-install.js';
-import { readSessionPreferences } from './session-preferences.js';
+import {
+  applyAppearance,
+  getAppearanceSceneColors,
+  readSessionPreferences,
+} from './session-preferences.js';
 import './style.css';
 
 const sessionPreferences = readSessionPreferences();
+applyAppearance(sessionPreferences.appearance);
 const qualityOptions = {
   high: { pixelRatio: 2, mobilePixelRatio: 1.2, shadowMapSize: 1024 },
   medium: { pixelRatio: 1.25, mobilePixelRatio: 1, shadowMapSize: 512 },
@@ -439,8 +444,9 @@ sceneWrap = document.querySelector('#scene-wrap');
 if (!sceneWrap) throw new Error('The scene container #scene-wrap is missing.');
 mountMobileControls(sceneWrap, movementKeys);
 scene = new THREE.Scene();
-scene.background = new THREE.Color('#d8ddd3');
-scene.fog = new THREE.Fog('#d8ddd3', 70, 150);
+const sceneAppearanceColors = getAppearanceSceneColors(sessionPreferences.appearance);
+scene.background = new THREE.Color(sceneAppearanceColors.background);
+scene.fog = new THREE.Fog(sceneAppearanceColors.fog, 70, 150);
 try {
   renderer = new THREE.WebGLRenderer({
     antialias: qualityLevel === 'high',
@@ -505,7 +511,7 @@ renderer.shadowMap.enabled = qualityLevel !== 'low';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.setClearColor('#d8ddd3');
+renderer.setClearColor(sceneAppearanceColors.background);
 scene.add(new THREE.HemisphereLight('#ffffff', '#a89a84', 0.55));
 const keyLight = new THREE.DirectionalLight('#fffcf5', 0.75);
 keyLight.position.set(7, 12, 10);
@@ -528,7 +534,14 @@ rimLight.position.set(0, 8, -8);
 rimLight.visible = qualityLevel === 'high';
 scene.add(rimLight);
 scene.environmentIntensity = 0.85;
-scene.fog = new THREE.Fog('#d8ddd3', 70, 150);
+scene.fog.color.set(sceneAppearanceColors.fog);
+window.addEventListener('appearancechange', ({ detail }) => {
+  const nextSceneColors = getAppearanceSceneColors(detail?.appearance);
+  scene.background.set(nextSceneColors.background);
+  scene.fog.color.set(nextSceneColors.fog);
+  renderer.setClearColor(nextSceneColors.background);
+  requestSceneRender();
+});
 rooms = {};
 applyRoomOpening(activeMode);
 applySceneLayout(activeMode);
