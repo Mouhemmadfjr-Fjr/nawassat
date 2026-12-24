@@ -35,20 +35,20 @@ test('session preferences preserve the selected mode, speed, and finite model pa
 
 test('each appearance maps to a cinematic Three.js scene backdrop', () => {
   assert.deepEqual(getAppearanceSceneColors('classic'), {
-    background: '#070d24',
-    fog: '#070d24',
+    background: '#d8ddd3',
+    fog: '#d8ddd3',
   });
   assert.deepEqual(getAppearanceSceneColors('ivory-forest'), {
-    background: '#080c1a',
-    fog: '#080c1a',
+    background: '#f1eee5',
+    fog: '#f1eee5',
   });
   assert.deepEqual(getAppearanceSceneColors('mist-blue'), {
-    background: '#081020',
-    fog: '#081020',
+    background: '#e9f1f3',
+    fog: '#e9f1f3',
   });
   assert.deepEqual(getAppearanceSceneColors('midnight-teal'), {
-    background: '#07141a',
-    fog: '#07141a',
+    background: '#dfe9e8',
+    fog: '#dfe9e8',
   });
 });
 

@@ -3,10 +3,10 @@ const MODES = new Set(['all', 'spring', 'torsion', 'simple', 'compound']);
 const PLAYBACK_SPEEDS = new Set([0.25, 0.5, 1, 2]);
 const APPEARANCES = new Set(['classic', 'ivory-forest', 'mist-blue', 'midnight-teal']);
 const APPEARANCE_SCENE_COLORS = Object.freeze({
-  classic: Object.freeze({ background: '#070d24', fog: '#070d24' }),
-  'ivory-forest': Object.freeze({ background: '#080c1a', fog: '#080c1a' }),
-  'mist-blue': Object.freeze({ background: '#081020', fog: '#081020' }),
-  'midnight-teal': Object.freeze({ background: '#07141a', fog: '#07141a' }),
+  classic: Object.freeze({ background: '#d8ddd3', fog: '#d8ddd3' }),
+  'ivory-forest': Object.freeze({ background: '#f1eee5', fog: '#f1eee5' }),
+  'mist-blue': Object.freeze({ background: '#e9f1f3', fog: '#e9f1f3' }),
+  'midnight-teal': Object.freeze({ background: '#dfe9e8', fog: '#dfe9e8' }),
 });
 const PARAMETER_KEYS = {
   spring: ['m', 'k', 'Xmax', 'phi'],

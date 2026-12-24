@@ -563,8 +563,8 @@ studioFloor = createStudioFloor({
 scene.add(studioFloor);
 window.addEventListener('appearancechange', ({ detail }) => {
   const nextSceneColors = getAppearanceSceneColors(detail?.appearance);
-  scene.background.set(nextSceneColors.background);
-  scene.fog.color.set(nextSceneColors.fog);
+  scene.background.set(COSMIC_VISUAL_THEME.background.center);
+  scene.fog.color.set(COSMIC_VISUAL_THEME.fog);
   studioFloor.material.color.set('#090B16');
   renderer.setClearColor(nextSceneColors.background);
   requestSceneRender();
