@@ -4,15 +4,15 @@ const UP = new THREE.Vector3(0, 1, 0);
 export const STUDIO_FLOOR_Y = 0.25;
 
 export const COLORS = Object.freeze({
-  weight: '#d97706',
-  tension: '#0284c7',
-  restoring: '#db2777',
-  reaction: '#16a34a',
-  equilibrium: '#64748b',
-  path: '#94a3b8',
-  fresnel: '#38bdf8',
-  amplitude: '#eab308',
-  projection: '#94a3b8',
+  weight: '#ffb020',
+  tension: '#5bc9ff',
+  restoring: '#ff668c',
+  reaction: '#55d97c',
+  equilibrium: '#cbd5e1',
+  path: '#9fb2c4',
+  fresnel: '#67e8f9',
+  amplitude: '#facc15',
+  projection: '#b8c8d8',
 });
 
 export function createMaterial(color, options = {}) {
@@ -232,7 +232,7 @@ export function createPivotBearing({ radius = 0.12, color = '#5d6d73', metalness
   return group;
 }
 
-export function createForceArrow(color, radius = 0.035) {
+export function createForceArrow(color, radius = 0.05) {
   const group = new THREE.Group();
   const material = new THREE.MeshStandardMaterial({
     color,
@@ -324,8 +324,8 @@ export function createLabel(text, {
   const combinedWidth = textWidth + (sub ? subWidth + 4 : 0);
   const textStart = (canvas.width - combinedWidth) / 2;
   context.font = '700 64px Cairo, Arial';
-  context.lineWidth = 9;
-  context.strokeStyle = '#fff';
+  context.lineWidth = 12;
+  context.strokeStyle = '#111827';
   context.fillStyle = color;
   context.strokeText(text, textStart, 72);
   context.fillText(text, textStart, 72);
@@ -372,7 +372,7 @@ export function createDimensionLine(a, b, {
   offset = [0.2, 0, 0],
 } = {}) {
   const group = new THREE.Group();
-  const material = new THREE.LineBasicMaterial({ color: '#334155', depthTest: false });
+  const material = new THREE.LineBasicMaterial({ color: '#d7e5ef', depthTest: false });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(10 * 3), 3));
   const line = new THREE.LineSegments(geometry, material);

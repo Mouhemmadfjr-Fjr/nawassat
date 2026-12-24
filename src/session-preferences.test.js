@@ -33,22 +33,22 @@ test('session preferences preserve the selected mode, speed, and finite model pa
   });
 });
 
-test('each appearance maps to a neutral Three.js scene backdrop', () => {
+test('each appearance maps to a cinematic Three.js scene backdrop', () => {
   assert.deepEqual(getAppearanceSceneColors('classic'), {
-    background: '#d8ddd3',
-    fog: '#d8ddd3',
+    background: '#070d24',
+    fog: '#070d24',
   });
   assert.deepEqual(getAppearanceSceneColors('ivory-forest'), {
-    background: '#f1eee5',
-    fog: '#f1eee5',
+    background: '#080c1a',
+    fog: '#080c1a',
   });
   assert.deepEqual(getAppearanceSceneColors('mist-blue'), {
-    background: '#e9f1f3',
-    fog: '#e9f1f3',
+    background: '#081020',
+    fog: '#081020',
   });
   assert.deepEqual(getAppearanceSceneColors('midnight-teal'), {
-    background: '#dfe9e8',
-    fog: '#dfe9e8',
+    background: '#07141a',
+    fog: '#07141a',
   });
 });
 

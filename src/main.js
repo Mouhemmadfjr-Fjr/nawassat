@@ -526,8 +526,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 renderer.setClearColor(sceneAppearanceColors.background);
-scene.add(new THREE.HemisphereLight('#f7fbff', '#b8aea0', 0.72));
-const keyLight = new THREE.DirectionalLight('#fffaf2', 0.95);
+scene.add(new THREE.HemisphereLight('#9fcfff', '#10203a', 0.72));
+const keyLight = new THREE.DirectionalLight('#cfe8ff', 1.42);
 keyLight.position.set(7, 12, 10);
 keyLight.castShadow = qualityLevel !== 'low';
 const shadowMapSize = qualityOptions[qualityLevel].shadowMapSize;
@@ -590,9 +590,9 @@ function createEffectComposer() {
   composer.addPass(ssaoPass);
   bloomPass = new UnrealBloomPass(
     new THREE.Vector2(composerWidth, composerHeight),
-    0.16,
-    0.28,
-    0.92,
+    0.22,
+    0.34,
+    0.88,
   );
   composer.addPass(bloomPass);
   vignettePass = new ShaderPass(VignetteShader);

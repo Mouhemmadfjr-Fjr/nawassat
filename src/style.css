@@ -8103,7 +8103,15 @@ input:focus-visible {
 
 #scene-wrap {
   background:
-    radial-gradient(circle at 50% 38%, #fbf7ee 0, #f2ecde 60%, #e8dfcc 100%);
+    linear-gradient(rgba(126, 170, 206, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(126, 170, 206, 0.032) 1px, transparent 1px),
+    radial-gradient(circle at 50% 38%, rgba(24, 36, 54, 0.58) 0, rgba(7, 9, 16, 0.2) 40%, transparent 74%),
+    linear-gradient(145deg, #04050a 0%, #080b12 52%, #030409 100%);
+  background-size: 56px 56px, 56px 56px, auto, auto;
+  border: 1px solid rgba(156, 201, 214, 0.12);
+  box-shadow:
+    inset 0 0 70px rgba(0, 0, 0, 0.38),
+    0 28px 80px -34px rgba(0, 0, 0, 0.78);
 }
 
 /* ==========================================================================
@@ -8169,9 +8177,17 @@ input:focus-visible {
   display: none;
 }
 
-/* Larger, responsive stage canvas. */
+/* Larger, immersive stage canvas inspired by full-viewport lab displays. */
 .scene-visual #scene-wrap {
-  height: clamp(460px, 60vh, 720px);
+  height: clamp(520px, 68vh, 820px);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.scene-panel {
+  border-radius: 18px;
+  border: 1px solid rgba(152, 199, 210, 0.12);
+  background: linear-gradient(145deg, rgba(13, 20, 26, 0.96), rgba(7, 11, 15, 0.98));
+  box-shadow: 0 30px 90px -48px rgba(0, 0, 0, 0.92);
 }
 .app-shell.sidebar-collapsed .scene-visual #scene-wrap {
   height: clamp(520px, 68vh, 840px);
@@ -8651,6 +8667,117 @@ input:focus-visible {
   .pwa-install-notice {
     animation: none;
   }
+}
+
+/* مرجع بصري داكن: نبرة مشهد فضائي وحواف زرقاء/ذهبية دون تغيير منطق المشهد. */
+:root {
+  --lab-night-bg: #070d24;
+  --lab-night-panel: rgba(10, 18, 48, 0.92);
+  --lab-night-panel-strong: rgba(8, 14, 38, 0.96);
+  --lab-night-border: rgba(125, 173, 216, 0.24);
+  --lab-night-blue: #73baf3;
+  --lab-night-gold: #ffc96b;
+}
+
+.app-shell {
+  background:
+    radial-gradient(circle at 82% 10%, rgba(39, 91, 166, 0.16), transparent 24rem),
+    linear-gradient(145deg, #050918 0%, var(--lab-night-bg) 58%, #030711 100%);
+}
+
+.topbar,
+.hero,
+.scene-panel,
+.scene-controls-panel,
+.pendulum-rail,
+.panel,
+.side-stack > .panel,
+.scene-header,
+.scene-help-panel,
+.scene-runtime-notice {
+  background: var(--lab-night-panel) !important;
+  border-color: var(--lab-night-border) !important;
+  box-shadow: 0 18px 48px rgba(0, 5, 20, 0.34), inset 0 1px rgba(185, 220, 255, 0.055) !important;
+}
+
+.scene-header,
+.topbar {
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.scene-panel,
+.scene-stage,
+.scene-visual,
+#scene-wrap {
+  background: transparent;
+}
+
+#scene-wrap {
+  border: 1px solid rgba(125, 173, 216, 0.16);
+  box-shadow: inset 0 0 80px rgba(20, 61, 125, 0.12), 0 22px 60px rgba(0, 4, 18, 0.38);
+}
+
+.scene-header-action,
+.scene-help-toggle,
+.scene-controls-toggle,
+.nav-tab,
+.hero-action,
+button[class*="-cases-toggle"] {
+  border-color: var(--lab-night-border) !important;
+  background: rgba(16, 29, 69, 0.86) !important;
+  color: #ddecfb !important;
+}
+
+.scene-header-action:hover,
+.scene-help-toggle:hover,
+.scene-controls-toggle:hover,
+.nav-tab:hover,
+.hero-action:hover,
+button[class*="-cases-toggle"]:hover {
+  border-color: rgba(115, 186, 243, 0.52) !important;
+  background: rgba(24, 47, 96, 0.92) !important;
+}
+
+.hero-action-primary,
+.nav-tab.active,
+.nav-tab[aria-current="page"] {
+  background: linear-gradient(135deg, #ffc96b, #d9933f) !important;
+  color: #111827 !important;
+  border-color: rgba(255, 221, 160, 0.72) !important;
+}
+
+.scene-symbol-panel,
+.scene-symbol-row,
+.symbol-physics-card,
+.controls-panel,
+.law-dock {
+  background: var(--lab-night-panel-strong) !important;
+  color: #ddebfa;
+}
+
+.scene-symbol-reading output,
+.scene-symbol-reading b,
+.symbol-card-mark,
+.rail-title strong,
+.scene-header h3,
+.panel h3,
+.hero h2,
+.topbar h1 {
+  color: #eef6ff;
+}
+
+.scene-symbol-reading small,
+.symbol-card-meaning,
+.symbol-card-unit,
+.rail-kicker,
+.hero p,
+.panel p {
+  color: #aabbd2;
+}
+
+input[type="range"] {
+  accent-color: var(--lab-night-blue);
 }
 
 /* Keep the main layout and scene controls within the available viewport. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import test from 'node:test';
-import { createDashedLine, createGlossMaterial, createMetalMaterial, createStudioFloor, STUDIO_FLOOR_Y } from './common.js';
+import { COLORS, createDashedLine, createGlossMaterial, createMetalMaterial, createStudioFloor, STUDIO_FLOOR_Y } from './common.js';
 
 test('dashed lines resize their position buffer when the point count changes', () => {
   const line = createDashedLine([
@@ -35,6 +35,14 @@ test('shared metal and lacquer materials use controlled studio reflections by de
 
   metal.dispose();
   lacquer.dispose();
+});
+
+test('high-contrast scientific colors remain readable on the dark lab backdrop', () => {
+  assert.equal(COLORS.weight, '#ffb020');
+  assert.equal(COLORS.tension, '#5bc9ff');
+  assert.equal(COLORS.restoring, '#ff668c');
+  assert.equal(COLORS.reaction, '#55d97c');
+  assert.equal(COLORS.equilibrium, '#cbd5e1');
 });
 
 test('studio floor is a matte shadow-receiving plane rather than a room shell', () => {
