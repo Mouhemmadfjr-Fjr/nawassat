@@ -11329,6 +11329,142 @@ video {
   }
 }
 
+/* Icon-only controls: transparent by default, with feedback on interaction. */
+.icon-tool,
+.appearance-toggle,
+.scene-header-action,
+.menu-toggle,
+.scene-controls-toggle,
+.scene-controls-close,
+.menu-toggle,
+.drag-handle,
+.symbol-card-visibility-toggle,
+.law-visibility-toggle,
+.law-search-toggle,
+.symbol-carousel-controls button,
+.camera-preset,
+.scene-mode-toggle,
+.panel-toggle,
+.controls-panel-heading,
+.inertia-tree-mode-toggle,
+.inertia-tree-tools button,
+.appearance-picker summary {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.icon-tool:hover,
+.icon-tool:focus-visible,
+.icon-tool[aria-pressed="true"],
+.appearance-toggle:hover,
+.appearance-toggle:focus-visible,
+.appearance-picker[open] .appearance-toggle,
+.scene-header-action:hover,
+.scene-header-action:focus-visible,
+.scene-header-action.is-active,
+.menu-toggle:hover,
+.menu-toggle:focus-visible,
+.scene-controls-toggle:hover,
+.scene-controls-close:hover,
+.drag-handle:hover,
+.symbol-card-visibility-toggle:hover,
+.law-visibility-toggle:hover,
+.law-search-toggle:hover,
+.symbol-carousel-controls button:hover,
+.camera-preset:hover,
+.camera-preset:focus-visible,
+.scene-mode-toggle:hover,
+.scene-mode-toggle:focus-visible,
+.panel-toggle:hover,
+.controls-panel-heading:hover,
+.inertia-tree-mode-toggle:hover,
+.inertia-tree-tools button:hover,
+.appearance-picker summary:hover,
+.appearance-picker summary:focus-visible {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: none;
+  transform: none;
+}
+
+.icon-tool:hover,
+.icon-tool:focus-visible,
+.icon-tool[aria-pressed="true"],
+.appearance-toggle:hover,
+.appearance-toggle:focus-visible,
+.appearance-picker[open] .appearance-toggle,
+.scene-header-action:hover,
+.scene-header-action:focus-visible,
+.scene-header-action.is-active,
+.menu-toggle:hover,
+.menu-toggle:focus-visible,
+.scene-controls-toggle:hover,
+.scene-controls-close:hover,
+.drag-handle:hover,
+.symbol-card-visibility-toggle:hover,
+.law-visibility-toggle:hover,
+.law-search-toggle:hover,
+.symbol-carousel-controls button:hover,
+.camera-preset:hover,
+.camera-preset:focus-visible,
+.scene-mode-toggle:hover,
+.scene-mode-toggle:focus-visible,
+.panel-toggle:hover,
+.controls-panel-heading:hover,
+.inertia-tree-mode-toggle:hover,
+.inertia-tree-tools button:hover,
+.appearance-picker summary:hover,
+.appearance-picker summary:focus-visible {
+  color: var(--primary-gold-light);
+  opacity: 1;
+}
+
+.icon-tool,
+.appearance-toggle,
+.scene-header-action,
+.menu-toggle,
+.scene-controls-toggle,
+.scene-controls-close,
+.drag-handle,
+.symbol-card-visibility-toggle,
+.law-visibility-toggle,
+.law-search-toggle,
+.symbol-carousel-controls button,
+.camera-preset,
+.scene-mode-toggle,
+.panel-toggle,
+.controls-panel-heading,
+.inertia-tree-mode-toggle,
+.inertia-tree-tools button,
+.appearance-picker summary {
+  opacity: .82;
+  transition: color 180ms ease, opacity 180ms ease, filter 180ms ease, transform 180ms ease;
+}
+
+.icon-tool:hover,
+.appearance-toggle:hover,
+.scene-header-action:hover,
+.menu-toggle:hover,
+.scene-controls-toggle:hover,
+.scene-controls-close:hover,
+.drag-handle:hover,
+.symbol-card-visibility-toggle:hover,
+.law-visibility-toggle:hover,
+.law-search-toggle:hover,
+.symbol-carousel-controls button:hover,
+.camera-preset:hover,
+.scene-mode-toggle:hover,
+.panel-toggle:hover,
+.controls-panel-heading:hover,
+.inertia-tree-mode-toggle:hover,
+.inertia-tree-tools button:hover,
+.appearance-picker summary:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
 /* Appearance picker */
 .appearance-picker {
   position: absolute;
