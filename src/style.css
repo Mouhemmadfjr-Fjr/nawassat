@@ -7799,8 +7799,13 @@ input:focus-visible {
     width: auto;
     max-width: none;
     margin: 0;
-    transform: none;
-    transition: none;
+    transform: translateY(0);
+    transition: transform 220ms cubic-bezier(.22, .61, .36, 1), opacity 180ms ease;
+  }
+  .topbar.topbar-hidden {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(calc(-100% - env(safe-area-inset-top, 8px) - 12px));
   }
   #app {
     padding-top: calc(76px + env(safe-area-inset-top, 0px));

@@ -2465,7 +2465,7 @@ export function createUI(pendulums, actions, preferences = null) {
                   <strong>كيف تتفاعل مع المشهد؟</strong>
                   <button class="scene-help-close" id="scene-help-close" type="button" aria-label="إغلاق دليل المشهد">${iconSvg('close')}</button>
                 </header>
-                <p>اسحب بإصبعك أو بالفأرة لتدوير المشهد، واستخدم إيماءة القرص أو عجلة الفأرة للتقريب. اضغط R أو زر «ملاءمة المشهد» لإعادة التأطير. فعّل التجوّل للتنقل بلوحة المفاتيح (WASD) أو بعصا اللمس.</p>
+                <p>اسحب الخلفية بإصبعك أو بالفأرة لتدوير المشهد، واسحب الكتلة أو الساق لتغيير وضع البداية. قرّب بإيماءة القرص أو عجلة الفأرة. اضغط + أو - للتكبير والتصغير، وR لإعادة الملاءمة. أثناء التجوّل استخدم WASD أو مفاتيح الاتجاه، واضغط Escape للخروج.</p>
                 <ul>
                   <li><span class="legend-swatch legend-pendulum"></span>النواس: الجسم والخيط أو الساق</li>
                   <li><span class="legend-swatch legend-motion"></span>الحركة: اتجاه التأرجح أو الإزاحة</li>
@@ -2475,7 +2475,7 @@ export function createUI(pendulums, actions, preferences = null) {
                 <button class="onboarding-reopen" id="onboarding-open" type="button">إعادة عرض دليل البداية</button>
               </aside>
               <p class="scene-drag-hint" id="scene-drag-hint" role="status">
-                اسحب لتدوير المشهد. اسحب الجسم أو الساق نفسها لتغيير وضع البداية، ثم أفلت لبدء الحركة.
+                اسحب الخلفية لتدوير المشهد؛ اسحب الكتلة أو الساق لتغيير وضع البداية ثم أفلت.
               </p>
               <button class="torsion-cases-toggle" id="torsion-cases-toggle" type="button"
                 aria-expanded="false" aria-controls="torsion-cases-menu" aria-label="عرض حالات نواس الفتل" hidden>
@@ -3843,6 +3843,32 @@ export function createUI(pendulums, actions, preferences = null) {
       parameters,
     });
   };
+  const topbar = app.querySelector('.topbar');
+  const mobileTopbarQuery = window.matchMedia('(max-width: 600px)');
+  let topbarLastScrollY = window.scrollY;
+  let topbarPendingFrame = 0;
+  const updateMobileTopbar = () => {
+    topbarPendingFrame = 0;
+    if (!topbar || !mobileTopbarQuery.matches) {
+      topbar?.classList.remove('topbar-hidden');
+      return;
+    }
+    const currentScrollY = Math.max(0, window.scrollY);
+    const distance = currentScrollY - topbarLastScrollY;
+    if (currentScrollY <= 18 || distance < -6) {
+      topbar.classList.remove('topbar-hidden');
+    } else if (distance > 8 && currentScrollY > 80) {
+      topbar.classList.add('topbar-hidden');
+    }
+    topbarLastScrollY = currentScrollY;
+  };
+  const scheduleMobileTopbarUpdate = () => {
+    if (topbarPendingFrame) return;
+    topbarPendingFrame = window.requestAnimationFrame(updateMobileTopbar);
+  };
+  window.addEventListener('scroll', scheduleMobileTopbarUpdate, { passive: true });
+  mobileTopbarQuery.addEventListener?.('change', scheduleMobileTopbarUpdate);
+
   const appearancePicker = app.querySelector('#appearance-picker');
   const appearanceButtons = [...appearancePicker.querySelectorAll('[data-appearance]')];
   const syncAppearanceButtons = () => {
@@ -4714,7 +4740,14 @@ export function createUI(pendulums, actions, preferences = null) {
   window.addEventListener('lite-mode', () => setRealismPressed(false));
   setRealismPressed(state.realismEnabled);
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || document.fullscreenElement) return;
+    if (event.key !== 'Escape') return;
+    if (document.fullscreenElement) return;
+    if (state.walkMode) {
+      event.preventDefault();
+      stopWalkMode();
+      walkToggle.focus();
+      return;
+    }
     if (!shell.classList.contains('scene-focus')) return;
     setFocusMode(false);
     sceneFocusToggle.focus();
