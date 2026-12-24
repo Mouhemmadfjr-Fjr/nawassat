@@ -3438,14 +3438,20 @@ body {
   color: var(--text-muted);
 }
 
-.brand-mark,
 .menu-toggle {
   border: 1px solid var(--border-gold-strong);
   background: linear-gradient(135deg, #c5a880, #080808);
   color: #080808;
 }
 
-.brand-mark { color: #080808; }
+.brand-mark {
+  border: 0;
+  background: transparent;
+  color: var(--primary-gold-light);
+  box-shadow: none;
+  padding: 0;
+  object-fit: contain;
+}
 .menu-toggle span { background: #080808; }
 
 .rail-tab,
@@ -7786,9 +7792,20 @@ input:focus-visible {
 
 @media (max-width: 600px) {
   .topbar {
-    position: sticky;
-    top: 8px;
+    position: fixed;
+    inset-inline: 12px;
+    top: env(safe-area-inset-top, 8px);
     z-index: 50;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    transform: none;
+    transition: none;
+  }
+  #app {
+    padding-top: calc(76px + env(safe-area-inset-top, 0px));
+  }
+  .topbar {
     gap: 10px;
     padding: 8px 12px;
   }
