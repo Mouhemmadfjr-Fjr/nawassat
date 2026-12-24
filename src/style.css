@@ -11878,9 +11878,20 @@ html[data-appearance="midnight-teal"] .appearance-option[aria-pressed="true"] {
   background: color-mix(in srgb, var(--app-accent) 12%, var(--app-card));
 }
 
-html[data-appearance="ivory-forest"] #scene-wrap { background: radial-gradient(circle at 50% 38%, #fffdf7 0, #f5f2e9 62%, #e9e5d9 100%); }
-html[data-appearance="mist-blue"] #scene-wrap { background: radial-gradient(circle at 50% 38%, #fbfdff 0, #eef3f6 62%, #dfe9ee 100%); }
-html[data-appearance="midnight-teal"] #scene-wrap { background: radial-gradient(circle at 50% 38%, #edf4f2 0, #dfe9e8 62%, #cbd9d7 100%); }
+/* One real Three.js scene color for every appearance; CSS never paints a second background behind the canvas. */
+html[data-appearance="classic"] #scene-wrap,
+html[data-appearance="ivory-forest"] #scene-wrap,
+html[data-appearance="mist-blue"] #scene-wrap,
+html[data-appearance="midnight-teal"] #scene-wrap {
+  background: #121736 !important;
+  background-image: none !important;
+}
+html[data-appearance="classic"] #scene-wrap canvas,
+html[data-appearance="ivory-forest"] #scene-wrap canvas,
+html[data-appearance="mist-blue"] #scene-wrap canvas,
+html[data-appearance="midnight-teal"] #scene-wrap canvas {
+  background: transparent !important;
+}
 
 html[data-appearance="ivory-forest"] .pendulum-rail,
 html[data-appearance="mist-blue"] .pendulum-rail,

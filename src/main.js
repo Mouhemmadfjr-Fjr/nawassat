@@ -538,7 +538,7 @@ renderer.shadowMap.enabled = qualityLevel !== 'low';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
-renderer.setClearColor(sceneAppearanceColors.background);
+renderer.setClearColor(COSMIC_VISUAL_THEME.background.center);
 const cosmicLighting = applyCosmicLighting(scene, qualityLevel);
 const keyLight = cosmicLighting.key;
 keyLight.castShadow = qualityLevel !== 'low';
@@ -554,7 +554,7 @@ scene.add(keyLight);
 // الإضاءتان الجانبية والعلوية موحّدتان الآن عبر cosmic-visual-theme.js.
 
 scene.environmentIntensity = 0.68;
-scene.fog.color.set(sceneAppearanceColors.fog);
+scene.fog.color.set(COSMIC_VISUAL_THEME.fog);
 studioFloor = createStudioFloor({
   color: '#090B16',
   width: 220,
@@ -566,7 +566,7 @@ window.addEventListener('appearancechange', ({ detail }) => {
   scene.background.set(COSMIC_VISUAL_THEME.background.center);
   scene.fog.color.set(COSMIC_VISUAL_THEME.fog);
   studioFloor.material.color.set('#090B16');
-  renderer.setClearColor(nextSceneColors.background);
+  renderer.setClearColor(COSMIC_VISUAL_THEME.background.center);
   requestSceneRender();
 });
 rooms = {};
