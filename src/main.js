@@ -7,6 +7,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
+import { COSMIC_VISUAL_THEME, createCosmicBackground, applyCosmicLighting } from './cosmic-visual-theme.js';
+import { createGlowSprite, createMotionTrail, updateMotionTrail, disposeMotionTrail } from './motion-visual-effects.js';
 import { createCompoundPendulum } from './scene/compound.js';
 import { createSimplePendulum } from './scene/simple.js';
 import { createSpringPendulum } from './scene/spring.js';
@@ -253,6 +255,17 @@ function setCameraPreset(mode, preset) {
 
 function applyRoomOpening(mode) {
   if (!rooms || !scene) return;
+  if (!walkMode) {
+    gameLevels.forEach((level) => {
+      const room = rooms[level.pendulumId];
+      if (room) {
+        scene.remove(room);
+        disposeLabRoom(room);
+        delete rooms[level.pendulumId];
+      }
+    });
+    return;
+  }
   gameLevels.forEach((level) => {
     const key = level.pendulumId;
     const selected = mode === 'all' ? activeVisibleModes.includes(key) : mode === key;
@@ -459,8 +472,8 @@ if (!sceneWrap) throw new Error('The scene container #scene-wrap is missing.');
 mountMobileControls(sceneWrap, movementKeys);
 scene = new THREE.Scene();
 const sceneAppearanceColors = getAppearanceSceneColors(sessionPreferences.appearance);
-scene.background = new THREE.Color(sceneAppearanceColors.background);
-scene.fog = new THREE.Fog(sceneAppearanceColors.fog, 70, 150);
+scene.background = new THREE.Color(COSMIC_VISUAL_THEME.background.center);
+scene.fog = new THREE.Fog(COSMIC_VISUAL_THEME.fog, 58, 170);
 try {
   renderer = new THREE.WebGLRenderer({
     antialias: qualityLevel === 'high',
@@ -526,9 +539,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 renderer.setClearColor(sceneAppearanceColors.background);
-scene.add(new THREE.HemisphereLight('#9fcfff', '#10203a', 0.72));
-const keyLight = new THREE.DirectionalLight('#cfe8ff', 1.42);
-keyLight.position.set(7, 12, 10);
+const cosmicLighting = applyCosmicLighting(scene, qualityLevel);
+const keyLight = cosmicLighting.key;
 keyLight.castShadow = qualityLevel !== 'low';
 const shadowMapSize = qualityOptions[qualityLevel].shadowMapSize;
 keyLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
@@ -539,27 +551,21 @@ keyLight.shadow.camera.bottom = -10;
 keyLight.shadow.bias = -0.0001;
 keyLight.shadow.radius = 4;
 scene.add(keyLight);
-const fillLight = new THREE.DirectionalLight('#e8f1f6', 0.42);
-fillLight.position.set(-8, 5, 6);
-fillLight.visible = qualityLevel !== 'low';
-scene.add(fillLight);
-const rimLight = new THREE.DirectionalLight('#fff2d8', 0.36);
-rimLight.position.set(0, 8, -8);
-rimLight.visible = qualityLevel === 'high';
-scene.add(rimLight);
+// الإضاءتان الجانبية والعلوية موحّدتان الآن عبر cosmic-visual-theme.js.
+
 scene.environmentIntensity = 0.68;
 scene.fog.color.set(sceneAppearanceColors.fog);
 studioFloor = createStudioFloor({
-  color: new THREE.Color(sceneAppearanceColors.background)
-    .lerp(new THREE.Color('#ffffff'), 0.16)
-    .getStyle(),
+  color: '#090B16',
+  width: 220,
+  depth: 180,
 });
 scene.add(studioFloor);
 window.addEventListener('appearancechange', ({ detail }) => {
   const nextSceneColors = getAppearanceSceneColors(detail?.appearance);
   scene.background.set(nextSceneColors.background);
   scene.fog.color.set(nextSceneColors.fog);
-  studioFloor.material.color.set(nextSceneColors.background).lerp(new THREE.Color('#ffffff'), 0.16);
+  studioFloor.material.color.set('#090B16');
   renderer.setClearColor(nextSceneColors.background);
   requestSceneRender();
 });
@@ -590,9 +596,9 @@ function createEffectComposer() {
   composer.addPass(ssaoPass);
   bloomPass = new UnrealBloomPass(
     new THREE.Vector2(composerWidth, composerHeight),
-    0.22,
-    0.34,
-    0.88,
+    COSMIC_VISUAL_THEME.glow.strength,
+    COSMIC_VISUAL_THEME.glow.radius,
+    COSMIC_VISUAL_THEME.glow.threshold,
   );
   composer.addPass(bloomPass);
   vignettePass = new ShaderPass(VignetteShader);
@@ -682,8 +688,8 @@ function applyQualityLevel(nextQuality) {
     keyLight.shadow.mapSize.set(nextShadowMapSize, nextShadowMapSize);
     keyLight.shadow.needsUpdate = true;
   }
-  fillLight.visible = qualityLevel !== 'low';
-  rimLight.visible = qualityLevel === 'high';
+  cosmicLighting.blue.visible = qualityLevel !== 'low';
+  cosmicLighting.rim.visible = qualityLevel === 'high';
   if (qualityLevel !== 'low') createEffectComposer();
   ssaoPass && (ssaoPass.enabled = qualityLevel === 'high' && realismEnabled);
   bloomPass && (bloomPass.enabled = qualityLevel !== 'low' && realismEnabled);
@@ -718,8 +724,9 @@ renderer.domElement.addEventListener('wheel', endCameraInteraction, { passive: t
 renderer.domElement.addEventListener('pointerup', endCameraInteraction, { passive: true });
 renderer.domElement.addEventListener('pointercancel', endCameraInteraction, { passive: true });
 
-// No floating particles: the bright gallery reads cleaner without them.
-dustPoints = null;
+// Cosmic reference field: one shared star field, recreated only by quality changes.
+dustPoints = createCosmicBackground({ quality: qualityLevel });
+scene.add(dustPoints);
 
 const trailGeometry = new THREE.BufferGeometry();
 const trailPositions = new Float32Array(SPRING_TRAIL_MAX * 3);
@@ -735,6 +742,25 @@ const trailMaterial = new THREE.LineBasicMaterial({
 });
 springTrail = new THREE.Line(trailGeometry, trailMaterial);
 scene.add(springTrail);
+
+const motionTrails = {
+  spring: createMotionTrail('#73D6F4'),
+  simple: createMotionTrail('#FFC96B'),
+  compound: createMotionTrail('#FF8C7D'),
+  torsion: createMotionTrail('#74D8C3'),
+};
+Object.values(motionTrails).forEach((trail) => scene.add(trail));
+
+const glowSprites = {
+  spring: createGlowSprite('#73D6F4'),
+  simple: createGlowSprite('#FFC96B'),
+  compound: createGlowSprite('#FF8C7D'),
+  torsion: createGlowSprite('#74D8C3'),
+};
+pendulums.spring.group.userData.body?.add(glowSprites.spring);
+pendulums.simple.group.userData.bob?.add(glowSprites.simple);
+pendulums.compound.group.userData.centre?.add(glowSprites.compound);
+pendulums.torsion.group.userData.masses?.[0]?.add(glowSprites.torsion);
 
 const bobShadows = {
   spring: createContactShadow({ width: 0.62, depth: 0.62, opacity: 0.28 }),
@@ -1179,6 +1205,33 @@ function animate(timestamp) {
   updateActivePendulums(0);
   updateBobShadows();
   updateSpringTrail();
+
+  const worldMotionPosition = new THREE.Vector3();
+  const motionSpecs = [
+    ['spring', pendulums.spring.group.userData.body],
+    ['simple', pendulums.simple.group.userData.bob],
+    ['compound', pendulums.compound.group.userData.centre],
+    ['torsion', pendulums.torsion.group.userData.masses?.[0]],
+  ];
+  motionSpecs.forEach(([mode, object]) => {
+    const trail = motionTrails[mode];
+    if (!object || !trail) return;
+    trail.visible = realismEnabled && qualityLevel !== 'low' && (activeMode === 'all'
+      ? activeVisibleModes.includes(mode)
+      : activeMode === mode);
+    if (!trail.visible) return;
+    object.getWorldPosition(worldMotionPosition);
+    updateMotionTrail(trail, worldMotionPosition, ui.state.play);
+    const glow = glowSprites[mode];
+    if (glow) {
+      const speed = typeof pendulums[mode].stats === 'function'
+        ? Math.abs(pendulums[mode].stats().omega ?? pendulums[mode].stats().v ?? 0)
+        : 0;
+      const scale = THREE.MathUtils.clamp(0.88 + Math.min(speed, 3) * 0.08, 0.82, 1.28);
+      glow.scale.setScalar(scale * 0.72);
+      glow.visible = realismEnabled;
+    }
+  });
   realismEnabled = Boolean(ui.state.realismEnabled);
   if (dustPoints) dustPoints.visible = realismEnabled;
   if (springTrail) springTrail.visible = realismEnabled && qualityLevel !== 'low' && activeMode === 'spring';
