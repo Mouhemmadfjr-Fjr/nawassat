@@ -8102,12 +8102,7 @@ input:focus-visible {
 }
 
 #scene-wrap {
-  background:
-    linear-gradient(rgba(126, 170, 206, 0.032) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(126, 170, 206, 0.032) 1px, transparent 1px),
-    radial-gradient(circle at 50% 38%, rgba(24, 36, 54, 0.58) 0, rgba(7, 9, 16, 0.2) 40%, transparent 74%),
-    linear-gradient(145deg, #04050a 0%, #080b12 52%, #030409 100%);
-  background-size: 56px 56px, 56px 56px, auto, auto;
+  background: transparent;
   border: 1px solid rgba(156, 201, 214, 0.12);
   box-shadow:
     inset 0 0 70px rgba(0, 0, 0, 0.38),

@@ -561,6 +561,15 @@ studioFloor = createStudioFloor({
   depth: 180,
 });
 scene.add(studioFloor);
+
+const cosmicGrid = new THREE.GridHelper(220, 44, '#9EB5D8', '#273858');
+cosmicGrid.name = 'fixed-cosmic-floor-grid';
+cosmicGrid.position.y = STUDIO_FLOOR_Y + 0.015;
+cosmicGrid.material.transparent = true;
+cosmicGrid.material.opacity = 0.18;
+cosmicGrid.material.depthWrite = false;
+scene.add(cosmicGrid);
+
 window.addEventListener('appearancechange', ({ detail }) => {
   const nextSceneColors = getAppearanceSceneColors(detail?.appearance);
   scene.background.set(COSMIC_VISUAL_THEME.background.center);
