@@ -101,6 +101,7 @@ let activeVisibleModes = Object.keys(pendulums);
 let sceneWrap;
 let scene;
 let studioFloor;
+let cosmicGrid = null;
 let renderer;
 let camera;
 let orbitControls;
@@ -364,6 +365,7 @@ function ensureRoom(level) {
 }
 
 function applySceneLayout(mode) {
+  let floorCenterX = 0;
   Object.entries(pendulums).forEach(([key, pendulum]) => {
     const centerX = mode === 'all' ? allRoomCenters[key] : stage[key]?.x ?? 0;
     pendulum.group.position.x = centerX;
@@ -374,7 +376,10 @@ function applySceneLayout(mode) {
     } else {
       pendulum.group.position.y = stage[key]?.y ?? 0;
     }
+    if (mode === key) floorCenterX = centerX;
   });
+  if (studioFloor) studioFloor.position.x = mode === 'all' ? 0 : floorCenterX;
+  if (cosmicGrid) cosmicGrid.position.x = mode === 'all' ? 0 : floorCenterX;
 }
 
 function enterWalkMode(room) {
@@ -557,14 +562,14 @@ scene.environmentIntensity = 0.68;
 scene.fog.color.set(COSMIC_VISUAL_THEME.fog);
 studioFloor = createStudioFloor({
   color: '#090B16',
-  width: 36,
-  depth: 36,
+  width: 4,
+  depth: 4,
 });
 scene.add(studioFloor);
 
-const cosmicGrid = new THREE.GridHelper(36, 18, '#9EB5D8', '#273858');
+cosmicGrid = new THREE.GridHelper(4, 8, '#9EB5D8', '#273858');
 cosmicGrid.name = 'fixed-cosmic-floor-grid';
-cosmicGrid.position.y = STUDIO_FLOOR_Y + 0.015;
+cosmicGrid.position.set(0, STUDIO_FLOOR_Y - 1.25, 0);
 cosmicGrid.material.transparent = true;
 cosmicGrid.material.opacity = 0.18;
 cosmicGrid.material.depthWrite = false;
