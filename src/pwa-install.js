@@ -30,6 +30,7 @@ export function showPwaInstallNotice() {
   notice.setAttribute('aria-live', 'polite');
   notice.innerHTML = `
     <div class="pwa-install-copy">
+      <button class="pwa-install-close" type="button" aria-label="إغلاق إشعار التثبيت" title="إغلاق">&times;</button>
       <span class="pwa-install-kicker">مختبر النواسات الأربع</span>
       <h2 id="pwa-install-title">مختبرك أقرب إليك</h2>
       <p>ثبّت المختبر للوصول السريع إلى المحاكاة والدروس.</p>
@@ -46,6 +47,7 @@ export function showPwaInstallNotice() {
   document.body.append(notice);
 
   const installButton = notice.querySelector('.pwa-install-action');
+  const closeButton = notice.querySelector('.pwa-install-close');
   const help = notice.querySelector('.pwa-install-help');
   const status = notice.querySelector('.pwa-install-status');
   const appStartUrl = new URL(import.meta.env.BASE_URL, window.location.origin);
@@ -74,6 +76,8 @@ export function showPwaInstallNotice() {
     installButton.textContent = 'تثبيت التطبيق';
     help.hidden = true;
   };
+
+  closeButton.addEventListener('click', dismiss);
 
   window.addEventListener('appinstalled', showInstalledState, { once: true });
   if (installed) {

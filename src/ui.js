@@ -2098,8 +2098,9 @@ export function createUI(pendulums, actions, preferences = null) {
           <button class="nav-tab rail-tab" data-mode="simple" data-paid-mode="simple" type="button" aria-label="النواس البسيط، يتطلب رمز فتح"><span class="rail-icon">${iconSvg('pendulum')}</span><span>النواس البسيط</span><small class="rail-lock-badge" data-paid-badge>يتطلب رمز</small></button>
           <button class="nav-tab rail-tab" data-mode="compound" data-paid-mode="compound" type="button" aria-label="النواس المركب، يتطلب رمز فتح"><span class="rail-icon">${iconSvg('node')}</span><span>النواس المركب</span><small class="rail-lock-badge" data-paid-badge>يتطلب رمز</small></button>
         </nav>
-        <p class="rail-hint" aria-label="اضغط مفتاح Escape للإغلاق، أو اختر مشهداً للمتابعة">
-          <kbd>Esc</kbd><span>للإغلاق، أو اختر مشهداً للمتابعة</span>
+        <p class="rail-hint" aria-label="اختر مشهداً للمتابعة، أو أغلق القائمة">
+          <kbd>Esc</kbd><span class="rail-hint-desktop">للإغلاق، أو اختر مشهداً للمتابعة</span>
+          <span class="rail-hint-touch">اختر مشهداً للمتابعة، أو اضغط زر الإغلاق</span>
         </p>
       </aside>
       <header class="topbar">
@@ -2189,7 +2190,7 @@ export function createUI(pendulums, actions, preferences = null) {
                   <strong>كيف تتفاعل مع المشهد؟</strong>
                   <button class="scene-help-close" id="scene-help-close" type="button" aria-label="إغلاق دليل المشهد">${iconSvg('close')}</button>
                 </header>
-                <p>اسحب لتدوير المشهد، واستخدم عجلة الفأرة أو القرص للتقريب. اضغط R لإعادة التأطير. فعّل التجوّل لاستخدام WASD أو عصا اللمس.</p>
+                <p>اسحب بإصبعك أو بالفأرة لتدوير المشهد، واستخدم إيماءة القرص أو عجلة الفأرة للتقريب. اضغط R أو زر «ملاءمة المشهد» لإعادة التأطير. فعّل التجوّل للتنقل بلوحة المفاتيح (WASD) أو بعصا اللمس.</p>
                 <ul>
                   <li><span class="legend-swatch legend-pendulum"></span>النواس: الجسم والخيط أو الساق</li>
                   <li><span class="legend-swatch legend-motion"></span>الحركة: اتجاه التأرجح أو الإزاحة</li>
@@ -4467,7 +4468,15 @@ export function createUI(pendulums, actions, preferences = null) {
       closeSceneControls();
     }
   };
+  const closeOpenCaseMenus = () => {
+    ['#torsion-cases-toggle', '#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
+      const toggle = app.querySelector(selector);
+      if (toggle && toggle.getAttribute('aria-expanded') === 'true') toggle.click();
+    });
+  };
   const openSceneControls = () => {
+    closeSceneHelp();
+    closeOpenCaseMenus();
     sceneControlsPanel.hidden = false;
     sceneControlsToggle.hidden = true;
     sceneControlsToggle.setAttribute('aria-expanded', 'true');
@@ -4499,10 +4508,24 @@ export function createUI(pendulums, actions, preferences = null) {
     sceneHelpToggle.setAttribute('aria-expanded', 'false');
   };
   sceneHelpToggle.addEventListener('click', () => {
-    sceneHelpPanel.hidden = !sceneHelpPanel.hidden;
-    sceneHelpToggle.setAttribute('aria-expanded', String(!sceneHelpPanel.hidden));
+    const willOpen = sceneHelpPanel.hidden;
+    if (willOpen) {
+      closeSceneControls();
+      closeOpenCaseMenus();
+    }
+    sceneHelpPanel.hidden = !willOpen;
+    sceneHelpToggle.setAttribute('aria-expanded', String(willOpen));
   });
   app.querySelector('#scene-help-close').addEventListener('click', closeSceneHelp);
+  ['#torsion-cases-toggle', '#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
+    const toggle = app.querySelector(selector);
+    toggle?.addEventListener('click', () => {
+      if (toggle.getAttribute('aria-expanded') === 'true') {
+        closeSceneHelp();
+        closeSceneControls();
+      }
+    });
+  });
   sceneHelpPanel.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       closeSceneHelp();
@@ -4534,7 +4557,24 @@ export function createUI(pendulums, actions, preferences = null) {
     setLabelsVisible(!state.showLabels);
   });
   const sceneToolName = app.querySelector('#scene-tool-name');
+  const sceneToolCaptions = {
+    'zoom-out': 'تصغير',
+    'zoom-in': 'تكبير',
+    'front-view': 'ملاءمة',
+    'toggle-forces': 'القوى',
+    'toggle-energy': 'الطاقة',
+    'toggle-fresnel': 'فرينل',
+    'toggle-audio': 'الصوت',
+  };
   app.querySelectorAll('.scene-tools .icon-tool').forEach((button) => {
+    const captionKey = Object.keys(sceneToolCaptions).find((key) => button.id === key);
+    if (captionKey) {
+      const caption = document.createElement('span');
+      caption.className = 'scene-tool-caption';
+      caption.setAttribute('aria-hidden', 'true');
+      caption.textContent = sceneToolCaptions[captionKey];
+      button.append(caption);
+    }
     const showName = () => {
       if (sceneToolName) sceneToolName.textContent = button.title || button.getAttribute('aria-label') || '';
     };
