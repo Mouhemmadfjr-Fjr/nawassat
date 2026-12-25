@@ -542,7 +542,7 @@ orbitControls.target.set(0, 0.6, 0);
 renderer.shadowMap.enabled = qualityLevel !== 'low';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.18;
 renderer.setClearColor(COSMIC_VISUAL_THEME.background.center);
 const cosmicLighting = applyCosmicLighting(scene, qualityLevel);
 const keyLight = cosmicLighting.key;
@@ -554,7 +554,7 @@ keyLight.shadow.camera.right = 20;
 keyLight.shadow.camera.top = 15;
 keyLight.shadow.camera.bottom = -10;
 keyLight.shadow.bias = -0.0001;
-keyLight.shadow.radius = 4;
+keyLight.shadow.radius = 6;
 scene.add(keyLight);
 // الإضاءتان الجانبية والعلوية موحّدتان الآن عبر cosmic-visual-theme.js.
 

@@ -28,10 +28,10 @@ test('shared metal and lacquer materials use controlled studio reflections by de
 
   assert.ok(metal.roughness >= 0.3 && metal.roughness <= 0.45);
   assert.ok(metal.metalness >= 0.65 && metal.metalness < 1);
-  assert.ok(metal.clearcoat <= 0.15);
+  assert.ok(metal.clearcoat >= 0.2 && metal.clearcoat <= 0.35);
   assert.ok(lacquer.roughness >= 0.3 && lacquer.roughness <= 0.45);
   assert.ok(lacquer.metalness < 0.2);
-  assert.ok(lacquer.clearcoat > 0 && lacquer.clearcoat <= 0.45);
+  assert.ok(lacquer.clearcoat > 0.45 && lacquer.clearcoat <= 0.65);
 
   metal.dispose();
   lacquer.dispose();

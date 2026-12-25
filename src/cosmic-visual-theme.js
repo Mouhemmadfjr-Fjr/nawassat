@@ -20,9 +20,9 @@ export const COSMIC_VISUAL_THEME = Object.freeze({
   light: Object.freeze({
     hemisphereSky: '#AFC8FF',
     hemisphereGround: '#17213A',
-    key: '#F7FBFF',
-    blue: '#4F7CFF',
-    rim: '#FFF2D8',
+    key: '#FFFFFF',
+    blue: '#5F8EFF',
+    rim: '#FFE3A3',
   }),
   glow: Object.freeze({
     threshold: 0.88,
@@ -77,11 +77,11 @@ export function applyCosmicLighting(scene, quality = 'high') {
     COSMIC_VISUAL_THEME.light.hemisphereGround,
     quality === 'low' ? 0.58 : 0.72,
   );
-  const key = new THREE.DirectionalLight(COSMIC_VISUAL_THEME.light.key, quality === 'low' ? 1.12 : 1.38);
+  const key = new THREE.DirectionalLight(COSMIC_VISUAL_THEME.light.key, quality === 'low' ? 1.34 : 1.78);
   key.position.set(7, 12, 10);
   key.castShadow = quality !== 'low';
 
-  const blue = new THREE.DirectionalLight(COSMIC_VISUAL_THEME.light.blue, 0.34);
+  const blue = new THREE.DirectionalLight(COSMIC_VISUAL_THEME.light.blue, 0.52);
   blue.position.set(-8, 5, 6);
 
   const rim = new THREE.DirectionalLight(COSMIC_VISUAL_THEME.light.rim, quality === 'high' ? 0.28 : 0.18);

@@ -32,9 +32,9 @@ export function createMetalMaterial(color, options = {}) {
     color,
     roughness,
     metalness,
-    envMapIntensity: 1.1,
-    clearcoat: 0.1,
-    clearcoatRoughness: 0.4,
+    envMapIntensity: 1.35,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.26,
     ...rest,
   });
 }
@@ -44,8 +44,8 @@ export function createGlossMaterial(color, options = {}) {
   const {
     roughness = 0.38,
     metalness = 0.08,
-    clearcoat = 0.38,
-    clearcoatRoughness = 0.3,
+    clearcoat = 0.58,
+    clearcoatRoughness = 0.22,
     ...rest
   } = options;
   return new THREE.MeshPhysicalMaterial({
@@ -54,7 +54,7 @@ export function createGlossMaterial(color, options = {}) {
     metalness,
     clearcoat,
     clearcoatRoughness,
-    envMapIntensity: 1.1,
+    envMapIntensity: 1.42,
     ...rest,
   });
 }
