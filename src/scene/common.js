@@ -304,53 +304,66 @@ export function createAxisArrow(from, to, color = COLORS.equilibrium) {
   return group;
 }
 
+function ensureLabelContrast(color) {
+  const match = /^#([\da-f]{6})$/i.exec(color);
+  if (!match) return color;
+
+  const channels = [0, 2, 4].map((offset) => Number.parseInt(match[1].slice(offset, offset + 2), 16));
+  const brightness = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  if (brightness >= 170) return color;
+
+  const lighten = (170 - brightness) / (255 - brightness);
+  return `#${channels.map((channel) => Math.round(channel + (255 - channel) * lighten).toString(16).padStart(2, '0')).join('')}`;
+}
+
 export function createLabel(text, {
-  color = '#0f172a',
+  color = '#f8fafc',
   size = 0.48,
   vec = false,
   bar = false,
   sub = '',
 } = {}) {
+  const labelColor = ensureLabelContrast(color);
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 144;
+  canvas.width = 1280;
+  canvas.height = 360;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Unable to create a canvas context for a scene label.');
-  context.font = '700 64px Cairo, Arial';
+  context.font = '900 160px Cairo, Arial';
   context.textAlign = 'left';
   context.textBaseline = 'middle';
   const textWidth = context.measureText(text).width;
-  const subWidth = sub ? (context.font = '700 40px Cairo, Arial', context.measureText(sub).width) : 0;
-  const combinedWidth = textWidth + (sub ? subWidth + 4 : 0);
+  const subWidth = sub ? (context.font = '900 104px Cairo, Arial', context.measureText(sub).width) : 0;
+  const combinedWidth = textWidth + (sub ? subWidth + 10 : 0);
   const textStart = (canvas.width - combinedWidth) / 2;
-  context.font = '700 64px Cairo, Arial';
-  context.lineWidth = 12;
+  context.font = '900 160px Cairo, Arial';
+  context.lineWidth = 32;
   context.strokeStyle = '#111827';
-  context.fillStyle = color;
-  context.strokeText(text, textStart, 72);
-  context.fillText(text, textStart, 72);
+  context.fillStyle = labelColor;
+  context.strokeText(text, textStart, 180);
+  context.fillText(text, textStart, 180);
   if (sub) {
-    const subX = textStart + textWidth + 4;
-    context.font = '700 40px Cairo, Arial';
-    context.strokeText(sub, subX, 92);
-    context.fillText(sub, subX, 92);
+    const subX = textStart + textWidth + 10;
+    context.font = '900 104px Cairo, Arial';
+    context.strokeText(sub, subX, 230);
+    context.fillText(sub, subX, 230);
   }
   if (vec || bar) {
     const lineStart = textStart + textWidth * 0.12;
     const lineEnd = textStart + textWidth * 0.9;
-    const lineY = 32;
+    const lineY = 80;
     context.beginPath();
-    context.lineWidth = 6;
-    context.strokeStyle = color;
+    context.lineWidth = 16;
+    context.strokeStyle = labelColor;
     context.moveTo(lineStart, lineY);
     context.lineTo(lineEnd, lineY);
     context.stroke();
     if (vec) {
       context.beginPath();
-      context.lineWidth = 5;
-      context.moveTo(lineEnd - 12, lineY - 10);
+      context.lineWidth = 14;
+      context.moveTo(lineEnd - 30, lineY - 24);
       context.lineTo(lineEnd, lineY);
-      context.lineTo(lineEnd - 12, lineY + 10);
+      context.lineTo(lineEnd - 30, lineY + 24);
       context.stroke();
     }
   }
@@ -361,7 +374,7 @@ export function createLabel(text, {
     transparent: true,
     depthTest: false,
   }));
-  sprite.scale.set(size * 3.2, size * 0.9, 1);
+  sprite.scale.set(size * 3.55 * 5, size * 5, 1);
   sprite.renderOrder = 25;
   return sprite;
 }

@@ -1,7 +1,66 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import test from 'node:test';
-import { COLORS, createDashedLine, createGlossMaterial, createMetalMaterial, createStudioFloor, STUDIO_FLOOR_Y } from './common.js';
+import { COLORS, createDashedLine, createGlossMaterial, createLabel, createMetalMaterial, createStudioFloor, STUDIO_FLOOR_Y } from './common.js';
+
+test('scene labels use larger, heavier, high-contrast lettering', () => {
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  let canvas;
+  const fillColors = [];
+  const lineColors = [];
+  const strokeWidths = [];
+  const drawingContext = {
+    measureText: () => ({ width: 40 }),
+    strokeText() {},
+    fillText() { fillColors.push(this.fillStyle); },
+    stroke() {
+      lineColors.push(this.strokeStyle);
+      strokeWidths.push(this.lineWidth);
+    },
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+  };
+  canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => drawingContext,
+  };
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: { createElement: () => canvas },
+  });
+
+  try {
+    const label = createLabel('θ');
+
+    assert.equal(canvas.width, 1280);
+    assert.equal(canvas.height, 360);
+    assert.equal(drawingContext.font, '900 160px Cairo, Arial');
+    assert.equal(drawingContext.lineWidth, 32);
+    assert.equal(fillColors[0], '#f8fafc');
+    assert.equal(label.scale.x, 0.48 * 3.55 * 5);
+    assert.equal(label.scale.y, 0.48 * 5);
+    label.material.map.dispose();
+    label.material.dispose();
+
+    const darkLabel = createLabel('M', { color: '#991b1b' });
+    assert.notEqual(fillColors[1], '#991b1b');
+    assert.ok(Number.parseInt(fillColors[1].slice(1, 3), 16) >= 200);
+    darkLabel.material.map.dispose();
+    darkLabel.material.dispose();
+
+    const darkVectorLabel = createLabel('v', { color: '#991b1b', vec: true });
+    assert.ok(Number.parseInt(lineColors[0].slice(1, 3), 16) >= 200);
+    assert.equal(strokeWidths[0], 16);
+    assert.equal(strokeWidths[1], 14);
+    darkVectorLabel.material.map.dispose();
+    darkVectorLabel.material.dispose();
+  } finally {
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
+  }
+});
 
 test('dashed lines resize their position buffer when the point count changes', () => {
   const line = createDashedLine([
