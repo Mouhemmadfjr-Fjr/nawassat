@@ -6,7 +6,7 @@ export const MOTION_EFFECT_LIMITS = Object.freeze({
   glowScaleMax: 1.28,
 });
 
-export function createGlowSprite(color = '#BFD4FF') {
+export function createGlowSprite(color = '#BFD4FF', baseScale = 1.5) {
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;
@@ -30,9 +30,32 @@ export function createGlowSprite(color = '#BFD4FF') {
     blending: THREE.AdditiveBlending,
   });
   const sprite = new THREE.Sprite(material);
-  sprite.scale.setScalar(0.72);
+  sprite.visible = false;
+  sprite.scale.setScalar(baseScale);
+  sprite.userData.baseScale = baseScale;
   sprite.userData.texture = texture;
   return sprite;
+}
+
+export function isObjectEffectivelyVisible(object) {
+  for (let ancestor = object; ancestor; ancestor = ancestor.parent) {
+    if (!ancestor.visible) return false;
+  }
+  return Boolean(object);
+}
+
+export function updateGlowSprite(sprite, worldPosition, { visible, speed = 0 } = {}) {
+  if (!sprite || !worldPosition) return;
+
+  sprite.position.copy(worldPosition);
+  sprite.visible = Boolean(visible);
+  const safeSpeed = Number.isFinite(speed) ? Math.abs(speed) : 0;
+  const intensity = THREE.MathUtils.clamp(
+    0.88 + Math.min(safeSpeed, 3) * 0.08,
+    MOTION_EFFECT_LIMITS.glowScaleMin,
+    MOTION_EFFECT_LIMITS.glowScaleMax,
+  );
+  sprite.scale.setScalar((sprite.userData.baseScale ?? 1.5) * intensity);
 }
 
 export function createMotionTrail(color = '#73D6F4', length = MOTION_EFFECT_LIMITS.trailLength) {

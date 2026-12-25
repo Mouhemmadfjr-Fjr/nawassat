@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { COSMIC_VISUAL_THEME, createCosmicBackground, applyCosmicLighting } from './cosmic-visual-theme.js';
-import { createGlowSprite, createMotionTrail, updateMotionTrail, disposeMotionTrail } from './motion-visual-effects.js';
+import { createGlowSprite, createMotionTrail, isObjectEffectivelyVisible, updateGlowSprite, updateMotionTrail, disposeMotionTrail } from './motion-visual-effects.js';
 import { createCompoundPendulum } from './scene/compound.js';
 import { createSimplePendulum } from './scene/simple.js';
 import { createSpringPendulum } from './scene/spring.js';
@@ -766,15 +766,19 @@ const motionTrails = {
 Object.values(motionTrails).forEach((trail) => scene.add(trail));
 
 const glowSprites = {
-  spring: createGlowSprite('#73D6F4'),
-  simple: createGlowSprite('#FFC96B'),
-  compound: createGlowSprite('#FF8C7D'),
-  torsion: createGlowSprite('#74D8C3'),
+  spring: [{ object: pendulums.spring.group.userData.body, sprite: createGlowSprite('#73D6F4', 1.25) }],
+  simple: [{ object: pendulums.simple.group.userData.bob, sprite: createGlowSprite('#FFC96B', 0.72) }],
+  compound: [
+    { object: pendulums.compound.group.userData.centre, sprite: createGlowSprite('#FF8C7D', 0.72) },
+    { object: pendulums.compound.group.userData.endpointMass, sprite: createGlowSprite('#FF8C7D', 1.1) },
+    { object: pendulums.compound.group.userData.secondMass, sprite: createGlowSprite('#FF8C7D', 1.1) },
+  ],
+  torsion: pendulums.torsion.group.userData.masses.map((object) => ({
+    object,
+    sprite: createGlowSprite('#74D8C3', 1.1),
+  })),
 };
-pendulums.spring.group.userData.body?.add(glowSprites.spring);
-pendulums.simple.group.userData.bob?.add(glowSprites.simple);
-pendulums.compound.group.userData.centre?.add(glowSprites.compound);
-pendulums.torsion.group.userData.masses?.[0]?.add(glowSprites.torsion);
+Object.values(glowSprites).flat().forEach(({ sprite }) => scene.add(sprite));
 
 const bobShadows = {
   spring: createContactShadow({ width: 0.62, depth: 0.62, opacity: 0.28 }),
@@ -1220,6 +1224,7 @@ function animate(timestamp) {
   updateBobShadows();
   updateSpringTrail();
 
+  realismEnabled = Boolean(ui.state.realismEnabled);
   const worldMotionPosition = new THREE.Vector3();
   const motionSpecs = [
     ['spring', pendulums.spring.group.userData.body],
@@ -1230,23 +1235,25 @@ function animate(timestamp) {
   motionSpecs.forEach(([mode, object]) => {
     const trail = motionTrails[mode];
     if (!object || !trail) return;
-    trail.visible = realismEnabled && qualityLevel !== 'low' && (activeMode === 'all'
+    const modeVisible = activeMode === 'all'
       ? activeVisibleModes.includes(mode)
-      : activeMode === mode);
-    if (!trail.visible) return;
-    object.getWorldPosition(worldMotionPosition);
-    updateMotionTrail(trail, worldMotionPosition, ui.state.play);
-    const glow = glowSprites[mode];
-    if (glow) {
-      const speed = typeof pendulums[mode].stats === 'function'
-        ? Math.abs(pendulums[mode].stats().omega ?? pendulums[mode].stats().v ?? 0)
-        : 0;
-      const scale = THREE.MathUtils.clamp(0.88 + Math.min(speed, 3) * 0.08, 0.82, 1.28);
-      glow.scale.setScalar(scale * 0.72);
-      glow.visible = realismEnabled;
+      : activeMode === mode;
+    trail.visible = realismEnabled && qualityLevel !== 'low' && modeVisible;
+    if (trail.visible) {
+      object.getWorldPosition(worldMotionPosition);
+      updateMotionTrail(trail, worldMotionPosition, ui.state.play);
     }
+
+    const speed = typeof pendulums[mode].stats === 'function'
+      ? Math.abs(pendulums[mode].stats().omega ?? pendulums[mode].stats().v ?? 0)
+      : 0;
+    glowSprites[mode].forEach(({ object: target, sprite }) => {
+      const visible = realismEnabled && qualityLevel !== 'low' && modeVisible
+        && isObjectEffectivelyVisible(target);
+      if (visible) target.getWorldPosition(worldMotionPosition);
+      updateGlowSprite(sprite, worldMotionPosition, { visible, speed });
+    });
   });
-  realismEnabled = Boolean(ui.state.realismEnabled);
   if (dustPoints) dustPoints.visible = realismEnabled;
   if (springTrail) springTrail.visible = realismEnabled && qualityLevel !== 'low' && activeMode === 'spring';
   if (ssaoPass) ssaoPass.enabled = realismEnabled && qualityLevel === 'high';
