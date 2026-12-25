@@ -39,8 +39,8 @@ test('scene labels use larger, heavier, high-contrast lettering', () => {
     assert.equal(drawingContext.font, '900 160px Cairo, Arial');
     assert.equal(drawingContext.lineWidth, 32);
     assert.equal(fillColors[0], '#f8fafc');
-    assert.equal(label.scale.x, 0.48 * 3.55 * 5);
-    assert.equal(label.scale.y, 0.48 * 5);
+    assert.equal(label.scale.x, 0.48 * 3.55 * 3.5);
+    assert.equal(label.scale.y, 0.48 * 3.5);
     label.material.map.dispose();
     label.material.dispose();
 

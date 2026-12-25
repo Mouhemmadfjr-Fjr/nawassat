@@ -374,7 +374,7 @@ export function createLabel(text, {
     transparent: true,
     depthTest: false,
   }));
-  sprite.scale.set(size * 3.55 * 5, size * 5, 1);
+  sprite.scale.set(size * 3.55 * 3.5, size * 3.5, 1);
   sprite.renderOrder = 25;
   return sprite;
 }
