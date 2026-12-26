@@ -90,12 +90,14 @@ export function createSpringPendulum(xStage = -5.7) {
 
   const mass = new THREE.Group();
   const massBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.84, 0.9, 1.35, 32),
+    new THREE.BoxGeometry(2.0, 1.75, 1.5, 4, 4, 4),
     createMetalMaterial(visual.bodyColor, {
       metalness: 0.46,
       roughness: 0.26,
       clearcoat: 0.16,
       clearcoatRoughness: 0.24,
+      emissive: visual.bodyColor,
+      emissiveIntensity: 0.32,
     }),
   );
   massBody.position.y = -0.12;
@@ -118,6 +120,9 @@ export function createSpringPendulum(xStage = -5.7) {
   hookRing.rotation.x = Math.PI / 2;
   hookRing.castShadow = true;
   mass.add(hookRing);
+  const massLabel = createLabel('m1', { color: '#f8fafc', size: 0.34 });
+  massLabel.position.set(0, 0.08, 0.36);
+  mass.add(massLabel);
   mass.userData.bodyMesh = massBody;
   group.add(mass);
   group.userData.body = mass;

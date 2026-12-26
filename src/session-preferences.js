@@ -10,7 +10,7 @@ const APPEARANCE_SCENE_COLORS = Object.freeze({
 });
 const PARAMETER_KEYS = {
   spring: ['m', 'k', 'Xmax', 'phi'],
-  torsion: ['M', 'L', 'm', 'r', 'k', 'thetaMax'],
+  torsion: ['M', 'L', 'm', 'r', 'k', 'rWire', 'LWire', 'thetaMax'],
   simple: ['L', 'm', 'g', 'thetaMax'],
   compound: ['M', 'l', 'f', 'mp', 'r1', 'mp2', 'r2', 'thetaMax'],
 };

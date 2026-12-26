@@ -90,8 +90,15 @@ export function createCompoundPendulum(xStage = 5.7) {
   rod.position.y = scale * params.l * (params.f - 0.5);
   rotor.add(rod);
   const endpointMass = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.78, 0.84, 0.72, 28),
-    createMetalMaterial(visual.accentColor, { roughness: 0.3, metalness: 0.28, clearcoat: 0.16, clearcoatRoughness: 0.22 }),
+    new THREE.BoxGeometry(1.8, 1.32, 1.24, 4, 4, 4),
+    createMetalMaterial(visual.accentColor, {
+      roughness: 0.3,
+      metalness: 0.28,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.22,
+      emissive: visual.accentColor,
+      emissiveIntensity: 0.32,
+    }),
   );
   endpointMass.castShadow = true;
   endpointMass.receiveShadow = true;
@@ -104,8 +111,15 @@ export function createCompoundPendulum(xStage = 5.7) {
   endpointMass.add(endpointMassRing);
   rotor.add(endpointMass);
   const secondMass = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.78, 0.84, 0.72, 28),
-    createMetalMaterial(visual.bodyColor, { roughness: 0.3, metalness: 0.28, clearcoat: 0.16, clearcoatRoughness: 0.22 }),
+    new THREE.BoxGeometry(1.8, 1.32, 1.24, 4, 4, 4),
+    createMetalMaterial(visual.bodyColor, {
+      roughness: 0.3,
+      metalness: 0.28,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.22,
+      emissive: visual.bodyColor,
+      emissiveIntensity: 0.32,
+    }),
   );
   secondMass.castShadow = true;
   secondMass.receiveShadow = true;
@@ -117,8 +131,8 @@ export function createCompoundPendulum(xStage = 5.7) {
   secondMassRing.position.y = 0.32;
   secondMass.add(secondMassRing);
   rotor.add(secondMass);
-  const firstMassLabel = createLabel('m′', { color: '#991b1b', size: 0.32 });
-  const secondMassLabel = createLabel('m″', { color: '#991b1b', size: 0.32 });
+  const firstMassLabel = createLabel('m1', { color: '#f8fafc', size: 0.34 });
+  const secondMassLabel = createLabel('m2', { color: '#f8fafc', size: 0.34 });
   rotor.add(firstMassLabel, secondMassLabel);
   const centre = new THREE.Mesh(
     new THREE.SphereGeometry(0.075, 24, 18),
@@ -270,13 +284,13 @@ export function createCompoundPendulum(xStage = 5.7) {
     endpointMass.scale.setScalar(endRadius);
     endpointMass.position.set(0, -scale * params.r1, 0);
     firstMassLabel.visible = params.mp > 0;
-    firstMassLabel.position.set(-0.28, -scale * params.r1, 0.12);
+    firstMassLabel.position.set(0, -scale * params.r1 + 0.28 * endRadius, 0.16);
     const secondRadius = params.mp2 > 0 ? 0.055 + Math.cbrt(params.mp2) * 0.09 : 0;
     secondMass.visible = params.mp2 > 0;
     secondMass.scale.setScalar(secondRadius);
     secondMass.position.set(0, -scale * params.r2, 0);
     secondMassLabel.visible = params.mp2 > 0;
-    secondMassLabel.position.set(-0.28, -scale * params.r2, 0.12);
+    secondMassLabel.position.set(0, -scale * params.r2 + 0.28 * secondRadius, 0.16);
 
     const centreOffset = compoundCentreOffset(values.d, values.theta, scale);
     const centrePosition = new THREE.Vector3(centreOffset.x, centreOffset.y, 0.11);

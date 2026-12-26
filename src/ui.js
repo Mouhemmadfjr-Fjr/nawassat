@@ -692,7 +692,9 @@ const controlDefinitions = {
     { key: 'L', label: 'طول الساق (L)', unit: 'm', min: 0.2, max: 1, step: 0.01 },
     { key: 'm', label: 'كتلة الطرف (m)', unit: 'kg', min: 0, max: 0.2, step: 0.01 },
     { key: 'r', label: 'بعد الكتلة (r)', unit: 'm', min: 0.02, max: 0.5, step: 0.01 },
-    { key: 'k', label: 'ثابت الفتل (k)', unit: 'N·m/rad', min: 0.01, max: 0.1, step: 0.001 },
+    { key: 'k', label: 'ثابت الفتل الأساسي (k)', unit: 'N·m/rad', min: 0.01, max: 0.1, step: 0.001 },
+    { key: 'rWire', label: 'نصف قطر سلك الفتل (rₙ)', unit: 'm', min: 0.0004, max: 0.0024, step: 0.0001 },
+    { key: 'LWire', label: 'طول سلك الفتل (Lₙ)', unit: 'm', min: 0.4, max: 2, step: 0.05 },
     { key: 'thetaMax', label: 'زاوية البدء (θₘₐₓ)', unit: 'rad', min: 0, max: 1.2, step: 0.01 },
   ],
   simple: [
@@ -720,58 +722,6 @@ const modeTitles = {
   compound: 'النواس الثقلي المركب',
 };
 const paidModes = new Set(['simple', 'compound']);
-const torsionMotionCases = [
-  {
-    id: 'bare-rod',
-    title: 'ساق بلا كتل نقطية',
-    mass: 0,
-    radius: 0,
-    phase: 'M = 0.30 kg · m = 0 kg',
-    state: 'IΔ = ML²/12',
-  },
-  {
-    id: 'masses-near-axis',
-    title: 'إضافة كتلتين قرب المحور',
-    mass: 0.1,
-    radius: 0.2,
-    phase: 'm = 0.10 kg لكل كتلة · r = 0.20 m',
-    state: 'IΔ = ML²/12 + 2mr²',
-  },
-  {
-    id: 'masses-far-from-axis',
-    title: 'إبعاد الكتلتين عن المحور',
-    mass: 0.1,
-    radius: 0.45,
-    phase: 'm = 0.10 kg لكل كتلة · r = 0.45 m',
-    state: 'IΔ = ML²/12 + 2mr²',
-  },
-];
-
-function torsionApparatusIllustration() {
-  return `<svg viewBox="0 0 160 112" aria-hidden="true" focusable="false">
-    <path d="M22 18h116M30 18v12m100-12v12M80 28v49" class="torsion-sketch-support"/>
-    <path d="M48 77h64" class="torsion-sketch-rod"/>
-    <circle cx="48" cy="77" r="7" class="torsion-sketch-mass"/>
-    <circle cx="112" cy="77" r="7" class="torsion-sketch-mass"/>
-    <circle cx="80" cy="77" r="5" class="torsion-sketch-axis"/>
-    <path d="M73 87a18 18 0 0 0 21 0" class="torsion-sketch-motion"/>
-    <path d="M91 84l4 3-5 2" class="torsion-sketch-motion"/>
-    <path d="M29 96h102" class="torsion-sketch-base"/>
-  </svg>`;
-}
-
-function torsionCaseIllustration(radius) {
-  const massOffset = radius > 0 ? 18 + radius / 0.5 * 32 : 0;
-  return `<svg viewBox="0 0 160 82" aria-hidden="true" focusable="false">
-    <path d="M80 10v24" class="torsion-sketch-support"/>
-    <path d="M30 43h100" class="torsion-sketch-rod"/>
-    <circle cx="80" cy="43" r="4" class="torsion-sketch-axis"/>
-    ${radius > 0 ? `<circle cx="${80 - massOffset}" cy="43" r="6" class="torsion-sketch-mass"/>
-    <circle cx="${80 + massOffset}" cy="43" r="6" class="torsion-sketch-mass"/>` : ''}
-    <path d="M30 62h100" class="torsion-sketch-equilibrium"/>
-  </svg>`;
-}
-
 const simpleMotionCases = [
   {
     id: 'small-angle',
@@ -1316,7 +1266,6 @@ function renderSymbolGuide(mode, visibleModes = Object.keys(symbolGuide)) {
           </div>
         </div>
       </header>
-      ${key === 'torsion' ? '<p class="symbol-card-condition">مرجع قوانين الفتل: دفتر البيان، PDF ص<bdi dir="ltr">28–31</bdi>؛ وورقة القوانين، PDF ص<bdi dir="ltr">2–3</bdi>.</p>' : ''}
       <div class="symbol-carousel" role="region" aria-label="بطاقات قوانين ${modeTitles[key]}" aria-roledescription="carousel">
         <div class="symbol-carousel-controls" role="group" aria-label="التنقل بين بطاقات قوانين ${modeTitles[key]}">
           <button type="button" data-carousel-step="-1" aria-label="البطاقة السابقة" disabled>
@@ -2460,6 +2409,11 @@ export function createUI(pendulums, actions, preferences = null) {
                 ${iconSvg('help')}
                 <span>دليل المشهد</span>
               </button>
+              <button class="torsion-circle-toggle" id="toggle-torsion-circle" type="button"
+                aria-pressed="false" title="إظهار الدائرة المثلثية" aria-label="إظهار الدائرة المثلثية" hidden>
+                ${iconSvg('orbit')}
+                <span>الدائرة المثلثية</span>
+              </button>
               <aside class="scene-help-panel" id="scene-help-panel" aria-label="دليل المشهد" hidden>
                 <header>
                   <strong>كيف تتفاعل مع المشهد؟</strong>
@@ -2477,11 +2431,6 @@ export function createUI(pendulums, actions, preferences = null) {
               <p class="scene-drag-hint" id="scene-drag-hint" role="status">
                 اسحب الخلفية لتدوير المشهد؛ اسحب الكتلة أو الساق لتغيير وضع البداية ثم أفلت.
               </p>
-              <button class="torsion-cases-toggle" id="torsion-cases-toggle" type="button"
-                aria-expanded="false" aria-controls="torsion-cases-menu" aria-label="عرض حالات نواس الفتل" hidden>
-                ${iconSvg('menu')}
-                <span>حالات الفتل</span>
-              </button>
               <button class="simple-cases-toggle" id="simple-cases-toggle" type="button"
                 aria-expanded="false" aria-controls="simple-cases-menu" aria-label="عرض حالات النواس البسيط" hidden>
                 ${iconSvg('menu')}
@@ -2519,30 +2468,6 @@ export function createUI(pendulums, actions, preferences = null) {
                 </div>
               </section>
               <output class="simple-case-status" id="simple-case-status" aria-live="polite" hidden></output>
-              <section class="torsion-cases-menu" id="torsion-cases-menu" aria-label="حالات نواس الفتل" hidden>
-                <h4>حالات تغيير الكتل</h4>
-                <div class="torsion-reference">
-                  <div class="torsion-reference-illustration">${torsionApparatusIllustration()}</div>
-                  <div>
-                    <strong>تأثير الكتل في نواس الفتل</strong>
-                    <p>اختر ساقًا بلا كتل نقطية أو أضف كتلتين متماثلتين، ثم غيّر بعدهما عن المحور Δ لملاحظة أثر عزم العطالة في الدور.</p>
-                    <small>زاوية البدء تُضبط بصورة مستقلة عن هذه الحالات.</small>
-                  </div>
-                </div>
-                <div class="torsion-case-list">
-                  ${torsionMotionCases.map(({ id, title, phase, radius, state: caseState }) => `
-                    <button class="torsion-case-option" type="button" data-torsion-case="${id}" aria-pressed="false">
-                      <span class="torsion-case-illustration">${torsionCaseIllustration(radius)}</span>
-                      <span class="torsion-case-copy">
-                        <span>${title}</span>
-                        <small dir="ltr">${phase}</small>
-                        <small dir="ltr">${caseState}</small>
-                      </span>
-                    </button>
-                  `).join('')}
-                </div>
-              </section>
-              <output class="torsion-case-status" id="torsion-case-status" aria-live="polite" hidden></output>
               <button class="scene-controls-toggle" id="scene-controls-toggle" type="button"
                 aria-expanded="false" aria-controls="scene-controls-panel" aria-label="فتح أدوات المشهد">
                 ${iconSvg('sliders')}
@@ -2585,50 +2510,6 @@ export function createUI(pendulums, actions, preferences = null) {
                     </div>
                     <output class="scene-tool-name" id="scene-tool-name" aria-live="polite">مرر فوق الأداة لعرض اسمها</output>
                   </section>
-                  <section class="tool-section camera-tools" aria-label="الكاميرا والعلامات">
-                    <h4>الكاميرا والعلامات</h4>
-                    <div class="scene-camera-presets" role="group" aria-label="زوايا الكاميرا">
-                      <button class="camera-preset" type="button" data-camera-preset="front">${iconSvg('front')}<span>أمامي</span></button>
-                      <button class="camera-preset" type="button" data-camera-preset="side">${iconSvg('side')}<span>جانبي</span></button>
-                      <button class="camera-preset" type="button" data-camera-preset="top">${iconSvg('top')}<span>علوي</span></button>
-                    </div>
-                    <div class="scene-camera-toggles">
-                      <button class="scene-mode-toggle" id="scene-walk-toggle" type="button" aria-pressed="false">
-                        ${iconSvg('walk')}<span>بدء التجوّل</span>
-                      </button>
-                      <button class="scene-mode-toggle" id="scene-labels-toggle" type="button" aria-pressed="true">
-                        ${iconSvg('eye')}<span>إخفاء العلامات</span>
-                      </button>
-                    </div>
-                    <label class="scene-quality-control" for="scene-quality">
-                      <span>جودة الرسم</span>
-                      <select id="scene-quality" aria-label="جودة الرسم">
-                        <option value="auto">تلقائية</option>
-                        <option value="high">عالية</option>
-                        <option value="medium">متوسطة</option>
-                        <option value="low">منخفضة</option>
-                      </select>
-                    </label>
-                  </section>
-                  <div class="time-axis" id="spring-time-axis">
-                    <div class="time-axis-head">
-                      <span>المؤشر الزمني</span>
-                      <div class="timeline-readouts" dir="ltr">
-                        <output id="timeline-time-readout">t = 0.00 s</output>
-                        <output id="timeline-ratio-readout">t/T = 0.00</output>
-                      </div>
-                    </div>
-                    <input id="spring-timeline" type="range" min="0" max="2" step="0.001" value="0" aria-label="شريط الزمن" dir="ltr">
-                    <div class="time-ticks" aria-hidden="true" dir="ltr">
-                      <span style="left:0%">0</span>
-                      <span style="left:12.5%">T/4</span>
-                      <span style="left:25%">T/2</span>
-                      <span style="left:37.5%">3T/4</span>
-                      <span style="left:50%">T</span>
-                      <span style="left:75%">3T/2</span>
-                      <span style="left:100%">2T</span>
-                    </div>
-                  </div>
                 </div>
               </aside>
             </div>
@@ -3081,13 +2962,6 @@ export function createUI(pendulums, actions, preferences = null) {
         }
         item.append(questionHeader);
 
-        if (sourceTitle) {
-          const sourceHeading = document.createElement('p');
-          sourceHeading.className = 'spring-qa-problem-source-title';
-          sourceHeading.textContent = sourceTitle;
-          item.append(sourceHeading);
-        }
-
         if (title) {
           const statementBlock = document.createElement('section');
           statementBlock.className = 'spring-qa-problem-statement';
@@ -3228,12 +3102,6 @@ export function createUI(pendulums, actions, preferences = null) {
 
         if (questionLatex) {
           appendMath(item, questionLatex, 'spring-qa-question-math');
-        }
-        if (sources && !hideSources) {
-          const source = document.createElement('small');
-          source.className = 'spring-qa-source';
-          source.textContent = `المصدر: ${sources}`;
-          item.append(source);
         }
         const disclosure = document.createElement('div');
         disclosure.className = 'spring-qa-disclosure';
@@ -3819,6 +3687,7 @@ export function createUI(pendulums, actions, preferences = null) {
     play: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     playbackSpeed: playbackSpeeds.includes(preferences?.playbackSpeed) ? preferences.playbackSpeed : 1,
     showForces: true,
+    showTorsionCircle: false,
     showEnergy: true,
     showFresnel: true,
     audioEnabled: false,
@@ -3899,11 +3768,8 @@ export function createUI(pendulums, actions, preferences = null) {
     preferencesSaveTimeout = window.setTimeout(savePreferencesNow, 180);
   };
   window.addEventListener('pagehide', savePreferencesNow);
-  const torsionCasesToggle = app.querySelector('#torsion-cases-toggle');
+  const torsionCircleToggle = app.querySelector('#toggle-torsion-circle');
   const sceneDragHint = app.querySelector('#scene-drag-hint');
-  const torsionCasesMenu = app.querySelector('#torsion-cases-menu');
-  const torsionCaseStatus = app.querySelector('#torsion-case-status');
-  let selectedTorsionCase = null;
   const simpleCasesToggle = app.querySelector('#simple-cases-toggle');
   const simpleCasesMenu = app.querySelector('#simple-cases-menu');
   const simpleCaseStatus = app.querySelector('#simple-case-status');
@@ -4132,11 +3998,6 @@ export function createUI(pendulums, actions, preferences = null) {
     button.setAttribute('aria-pressed', String(state.play));
   }
 
-  function setTorsionCasesMenuOpen(open) {
-    torsionCasesMenu.hidden = !open;
-    torsionCasesToggle.setAttribute('aria-expanded', String(open));
-  }
-
   function setSimpleCasesMenuOpen(open) {
     simpleCasesMenu.hidden = !open;
     simpleCasesToggle.setAttribute('aria-expanded', String(open));
@@ -4165,45 +4026,6 @@ export function createUI(pendulums, actions, preferences = null) {
     });
   }
 
-  function clearTorsionCaseSelection() {
-    selectedTorsionCase = null;
-    torsionCaseStatus.hidden = true;
-    torsionCaseStatus.textContent = '';
-    torsionCasesMenu.querySelectorAll('[data-torsion-case]').forEach((button) => {
-      button.setAttribute('aria-pressed', 'false');
-    });
-  }
-
-  torsionCasesToggle.addEventListener('click', () => {
-    setTorsionCasesMenuOpen(torsionCasesMenu.hidden);
-  });
-  torsionCasesMenu.querySelectorAll('[data-torsion-case]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const selectedCase = torsionMotionCases.find(({ id }) => id === button.dataset.torsionCase);
-      if (!selectedCase) throw new Error(`Unknown torsion motion case: ${button.dataset.torsionCase}`);
-      const torsion = pendulums.torsion;
-      torsion.params.M = 0.3;
-      torsion.params.m = selectedCase.mass;
-      torsion.params.r = selectedCase.radius || 0.2;
-      torsion.reset();
-      state.play = false;
-      syncPlaybackButton();
-      syncControls();
-      selectedTorsionCase = selectedCase.id;
-      torsionCasesMenu.querySelectorAll('[data-torsion-case]').forEach((option) => {
-        option.setAttribute('aria-pressed', String(option === button));
-      });
-      torsionCaseStatus.textContent = `${selectedCase.title} — ${selectedCase.phase} — ${selectedCase.state}`;
-      torsionCaseStatus.hidden = false;
-      setTorsionCasesMenuOpen(false);
-      refreshValues();
-    });
-  });
-  app.addEventListener('click', (event) => {
-    if (!torsionCasesMenu.contains(event.target) && !torsionCasesToggle.contains(event.target)) {
-      setTorsionCasesMenuOpen(false);
-    }
-  });
   simpleCasesToggle.addEventListener('click', () => {
     const open = simpleCasesMenu.hidden;
     setSimpleCasesMenuOpen(open);
@@ -4351,7 +4173,6 @@ export function createUI(pendulums, actions, preferences = null) {
       output.textContent = formatValue(pendulum.params[definition.key]);
       pendulum.reset();
       if (mode === 'compound' && ['l', 'f'].includes(definition.key)) syncCompoundMassPositionControls();
-      if (mode === 'torsion') clearTorsionCaseSelection();
       if (mode === 'simple' && definition.key === 'thetaMax') clearSimpleCaseSelection();
       if (mode === 'compound') clearCompoundCaseSelection();
       if (mode === 'spring') {
@@ -4479,31 +4300,57 @@ export function createUI(pendulums, actions, preferences = null) {
   });
   syncCompoundMassPositionControls();
 
+  const sceneControlsToggle = app.querySelector('#scene-controls-toggle');
+  const sceneControlsPanel = app.querySelector('#scene-controls-panel');
+  const torsionSelectedEditor = document.createElement('section');
+  torsionSelectedEditor.id = 'torsion-selected-mass-editor';
+  torsionSelectedEditor.className = 'torsion-selected-mass-editor';
+  torsionSelectedEditor.hidden = true;
+  torsionSelectedEditor.innerHTML = `
+    <div class="torsion-selected-mass-head">
+      <strong data-torsion-mass-name>m1</strong>
+      <span>تعديل الكتلة المختارة</span>
+    </div>
+    <label>
+      <span>الوزن (kg)</span>
+      <input data-torsion-mass-weight type="range" min="0.01" max="0.5" step="0.01" value="0.10">
+    </label>
+    <label>
+      <span>الموقع على الساق</span>
+      <input data-torsion-mass-radius type="range" min="0.02" max="0.5" step="0.01" value="0.35">
+    </label>
+    <output data-torsion-mass-distance>0.350 m</output>
+  `;
+  sceneControlsPanel.insertBefore(torsionSelectedEditor, sceneControlsPanel.firstChild);
+
+  const torsionWeightInput = torsionSelectedEditor.querySelector('[data-torsion-mass-weight]');
+  const torsionRadiusInput = torsionSelectedEditor.querySelector('[data-torsion-mass-radius]');
+  const torsionDistanceOutput = torsionSelectedEditor.querySelector('[data-torsion-mass-distance]');
+  torsionWeightInput.addEventListener('input', () => {
+    const selectedId = pendulums.torsion.group.userData.selectedTorsionMassId;
+    const mass = pendulums.torsion.params.masses.find((item) => item.id === selectedId);
+    if (!mass) return;
+    mass.m = Number(torsionWeightInput.value);
+    pendulums.torsion.reset();
+    actions.refresh();
+  });
+  torsionRadiusInput.addEventListener('input', () => {
+    const selectedId = pendulums.torsion.group.userData.selectedTorsionMassId;
+    const mass = pendulums.torsion.params.masses.find((item) => item.id === selectedId);
+    if (!mass) return;
+    const maximumRadius = Math.min(0.5, pendulums.torsion.params.L / 2);
+    mass.r = Math.min(maximumRadius, Number(torsionRadiusInput.value));
+    torsionDistanceOutput.textContent = `${mass.r.toFixed(3)} m عن المنتصف`;
+    pendulums.torsion.reset();
+    actions.refresh();
+  });
+
   function isEnergyRow(label) {
     return /^(E|Eₖ|Eₚ)$/.test(label);
   }
 
-  function refreshSpringTimeline() {
-    const axis = app.querySelector('#spring-time-axis');
-    const timeline = app.querySelector('#spring-timeline');
-    const timeReadout = app.querySelector('#timeline-time-readout');
-    const ratioReadout = app.querySelector('#timeline-ratio-readout');
-    if (!axis || !timeline || !timeReadout || !ratioReadout) return;
-    axis.hidden = state.activeMode !== 'spring';
-    if (state.activeMode !== 'spring') return;
-    const values = spring.stats();
-    const maxTime = 2 * values.T0;
-    if (document.activeElement !== timeline) timeline.max = String(maxTime);
-    timeline.value = String(Math.min(spring.time, maxTime));
-    timeline.style.setProperty('--timeline-progress', `${Math.min(100, spring.time / maxTime * 100)}%`);
-    const ratio = values.T0 > 0 ? spring.time / values.T0 : 0;
-    timeReadout.textContent = `t = ${spring.time.toFixed(2)} s`;
-    ratioReadout.textContent = `t/T = ${ratio.toFixed(2)}`;
-  }
-
   function refreshValues() {
     refreshSpringInitial();
-    refreshSpringTimeline();
     const visibleModes = visibleModesFor(state.activeMode);
     refreshSceneSymbols(visibleModes);
     if (state.activeMode === 'torsion') sceneSymbolList._torsionTool?.refresh();
@@ -4528,6 +4375,22 @@ export function createUI(pendulums, actions, preferences = null) {
   }
 
   function syncControls() {
+    const selectedId = pendulums.torsion?.group?.userData?.selectedTorsionMassId;
+    const selectedMass = pendulums.torsion?.params?.masses?.find((mass) => mass.id === selectedId);
+    const existingEditor = app.querySelector('#torsion-selected-mass-editor');
+    if (existingEditor) {
+      existingEditor.hidden = !selectedMass;
+      if (selectedMass) {
+        const massInput = existingEditor.querySelector('[data-torsion-mass-weight]');
+        const radiusInput = existingEditor.querySelector('[data-torsion-mass-radius]');
+        const distanceOutput = existingEditor.querySelector('[data-torsion-mass-distance]');
+        if (massInput) massInput.value = String(selectedMass.m);
+        if (radiusInput) radiusInput.value = String(selectedMass.r);
+        if (distanceOutput) distanceOutput.textContent = `${selectedMass.r.toFixed(3)} m`;
+        existingEditor.querySelector('[data-torsion-mass-name]').textContent = selectedMass.id;
+      }
+    }
+
     controls.forEach(({ mode, key, input, output }) => {
       const definition = controlDefinitions[mode].find((item) => item.key === key);
       const pendulum = pendulums[mode];
@@ -4546,17 +4409,11 @@ export function createUI(pendulums, actions, preferences = null) {
     if (!state.walkMode) return;
     state.walkMode = false;
     actions.setWalkMode?.(false);
-    const walkToggle = app.querySelector('#scene-walk-toggle');
-    walkToggle.setAttribute('aria-pressed', 'false');
-    walkToggle.querySelector('span').textContent = 'بدء التجوّل';
   }
 
   function setLabelsVisible(visible) {
     state.showLabels = Boolean(visible);
     actions.setLabelsVisible?.(state.showLabels);
-    const labelsToggle = app.querySelector('#scene-labels-toggle');
-    labelsToggle.setAttribute('aria-pressed', String(state.showLabels));
-    labelsToggle.querySelector('span').textContent = state.showLabels ? 'إخفاء العلامات' : 'إظهار العلامات';
   }
 
   function setMode(mode) {
@@ -4567,11 +4424,7 @@ export function createUI(pendulums, actions, preferences = null) {
     }
     const visibleModes = visibleModesFor(mode);
     stopWalkMode();
-    if (mode !== 'torsion') {
-      setTorsionCasesMenuOpen(false);
-      clearTorsionCaseSelection();
-    }
-    torsionCasesToggle.hidden = mode !== 'torsion';
+    torsionCircleToggle.hidden = mode !== 'torsion';
     sceneDragHint.hidden = mode === 'all';
     if (mode !== 'simple') {
       setSimpleCasesMenuOpen(false);
@@ -4637,11 +4490,6 @@ export function createUI(pendulums, actions, preferences = null) {
     compoundCasesToggle.hidden = mode !== 'compound';
     compoundCaseStatus.hidden = mode !== 'compound' || !selectedCompoundCase;
     app.querySelector('#paid-scenes-note').hidden = mode !== 'all' || accessUnlocked;
-    const walkToggle = app.querySelector('#scene-walk-toggle');
-    walkToggle.disabled = mode === 'all';
-    walkToggle.setAttribute('aria-label', mode === 'all'
-      ? 'التجوّل متاح عند اختيار نواس واحد'
-      : 'بدء أو إيقاف التجوّل داخل الغرفة');
     syncFresnelLayout();
     actions.setMode(mode, { showFresnel: state.showFresnel, visibleModes });
     playCue(mode === 'all' ? 'main' : 'q');
@@ -4745,7 +4593,6 @@ export function createUI(pendulums, actions, preferences = null) {
     if (state.walkMode) {
       event.preventDefault();
       stopWalkMode();
-      walkToggle.focus();
       return;
     }
     if (!shell.classList.contains('scene-focus')) return;
@@ -4775,17 +4622,13 @@ export function createUI(pendulums, actions, preferences = null) {
       menuToggle.focus();
     }
   });
-  const sceneControlsToggle = app.querySelector('#scene-controls-toggle');
-  const sceneControlsPanel = app.querySelector('#scene-controls-panel');
   let sceneIdleTimer = 0;
   let sceneFadeTimeout = 0;
-  let timelineWasPlaying = false;
-  let draggingTimeline = false;
   const resetSceneIdle = () => {
     window.clearTimeout(sceneFadeTimeout);
     sceneControlsPanel.classList.remove('is-idle');
     sceneFadeTimeout = window.setTimeout(() => {
-      if (!sceneControlsPanel.matches(':hover, :focus-within') && !draggingTimeline) {
+      if (!sceneControlsPanel.matches(':hover, :focus-within')) {
         sceneControlsPanel.classList.add('is-idle');
       }
     }, 4000);
@@ -4804,7 +4647,7 @@ export function createUI(pendulums, actions, preferences = null) {
     }
   };
   const closeOpenCaseMenus = () => {
-    ['#torsion-cases-toggle', '#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
+    ['#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
       const toggle = app.querySelector(selector);
       if (toggle && toggle.getAttribute('aria-expanded') === 'true') toggle.click();
     });
@@ -4852,7 +4695,7 @@ export function createUI(pendulums, actions, preferences = null) {
     sceneHelpToggle.setAttribute('aria-expanded', String(willOpen));
   });
   app.querySelector('#scene-help-close').addEventListener('click', closeSceneHelp);
-  ['#torsion-cases-toggle', '#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
+  ['#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
     const toggle = app.querySelector(selector);
     toggle?.addEventListener('click', () => {
       if (toggle.getAttribute('aria-expanded') === 'true') {
@@ -4874,23 +4717,6 @@ export function createUI(pendulums, actions, preferences = null) {
     sceneDragHint.hidden = true;
   }, { once: true });
 
-  app.querySelectorAll('[data-camera-preset]').forEach((button) => {
-    button.addEventListener('click', () => {
-      stopWalkMode();
-      actions.setCameraPreset?.(state.activeMode, button.dataset.cameraPreset);
-    });
-  });
-  const walkToggle = app.querySelector('#scene-walk-toggle');
-  walkToggle.addEventListener('click', () => {
-    state.walkMode = !state.walkMode;
-    actions.setWalkMode?.(state.walkMode);
-    walkToggle.setAttribute('aria-pressed', String(state.walkMode));
-    walkToggle.querySelector('span').textContent = state.walkMode ? 'إيقاف التجوّل' : 'بدء التجوّل';
-  });
-  const labelsToggle = app.querySelector('#scene-labels-toggle');
-  labelsToggle.addEventListener('click', () => {
-    setLabelsVisible(!state.showLabels);
-  });
   const sceneToolName = app.querySelector('#scene-tool-name');
   const sceneToolCaptions = {
     'zoom-out': 'تصغير',
@@ -4962,18 +4788,15 @@ export function createUI(pendulums, actions, preferences = null) {
   });
   app.querySelector('#toggle-play').addEventListener('click', (event) => {
     state.play = !state.play;
-    if (state.play && state.activeMode === 'torsion') clearTorsionCaseSelection();
     syncPlaybackButton();
   });
   app.querySelector('#reset-motion').addEventListener('click', () => {
     Object.values(pendulums).forEach((pendulum) => pendulum.reset());
-    clearTorsionCaseSelection();
     syncControls();
     refreshValues();
   });
   app.querySelector('#step-forward').addEventListener('click', () => {
     state.play = false;
-    if (state.activeMode === 'torsion') clearTorsionCaseSelection();
     syncPlaybackButton();
     const pendulum = pendulums[state.activeMode];
     if (pendulum?.setTime) pendulum.setTime(pendulum.time + pendulum.stats().T0 / 100);
@@ -4981,7 +4804,6 @@ export function createUI(pendulums, actions, preferences = null) {
   });
   app.querySelector('#step-back').addEventListener('click', () => {
     state.play = false;
-    if (state.activeMode === 'torsion') clearTorsionCaseSelection();
     syncPlaybackButton();
     const pendulum = pendulums[state.activeMode];
     if (pendulum?.setTime) pendulum.setTime(pendulum.time - pendulum.stats().T0 / 100);
@@ -5002,29 +4824,6 @@ export function createUI(pendulums, actions, preferences = null) {
     });
   });
   syncSpeedButtons();
-  app.querySelector('#spring-timeline').addEventListener('input', (event) => {
-    state.play = false;
-    syncPlaybackButton();
-    if (spring.setTime) spring.setTime(Number(event.target.value));
-    refreshValues();
-  });
-  const timelineInput = app.querySelector('#spring-timeline');
-  timelineInput.addEventListener('pointerdown', () => {
-    draggingTimeline = true;
-    timelineWasPlaying = state.play;
-    state.play = false;
-    syncPlaybackButton();
-  });
-  timelineInput.addEventListener('pointerup', () => {
-    draggingTimeline = false;
-    state.play = timelineWasPlaying;
-    syncPlaybackButton();
-  });
-  timelineInput.addEventListener('pointercancel', () => {
-    draggingTimeline = false;
-    state.play = timelineWasPlaying;
-    syncPlaybackButton();
-  });
   app.querySelector('#zoom-in').addEventListener('click', () => actions.zoomIn?.());
   app.querySelector('#zoom-out').addEventListener('click', () => actions.zoomOut?.());
   app.querySelector('#toggle-forces').addEventListener('click', (event) => {
@@ -5033,6 +4832,14 @@ export function createUI(pendulums, actions, preferences = null) {
     event.currentTarget.setAttribute('aria-label', state.showForces ? 'إخفاء القوى' : 'إظهار القوى');
     event.currentTarget.setAttribute('aria-pressed', String(state.showForces));
     event.currentTarget.classList.toggle('is-off', !state.showForces);
+  });
+  torsionCircleToggle.addEventListener('click', (event) => {
+    state.showTorsionCircle = !state.showTorsionCircle;
+    const label = state.showTorsionCircle ? 'إخفاء الدائرة المثلثية' : 'إظهار الدائرة المثلثية';
+    event.currentTarget.title = label;
+    event.currentTarget.setAttribute('aria-label', label);
+    event.currentTarget.setAttribute('aria-pressed', String(state.showTorsionCircle));
+    event.currentTarget.classList.toggle('is-off', !state.showTorsionCircle);
   });
   app.querySelector('#toggle-energy').addEventListener('click', (event) => {
     state.showEnergy = !state.showEnergy;
@@ -5060,16 +4867,11 @@ export function createUI(pendulums, actions, preferences = null) {
   if (shouldShowOnboarding) openOnboarding();
 
   function setPlayback(playing) {
-    const next = Boolean(playing);
-    if (state.play !== next) {
-      state.play = next;
-      if (state.play && state.activeMode === 'torsion') clearTorsionCaseSelection();
-    }
+    state.play = Boolean(playing);
     syncPlaybackButton();
   }
 
   function clearActiveCaseSelection() {
-    clearTorsionCaseSelection();
     clearSimpleCaseSelection();
     clearCompoundCaseSelection();
   }
@@ -5081,7 +4883,6 @@ export function createUI(pendulums, actions, preferences = null) {
     syncControls,
     setPlayback,
     clearActiveCaseSelection,
-    clearTorsionCaseSelection,
     stopWalkMode,
     setLabelsVisible,
   };

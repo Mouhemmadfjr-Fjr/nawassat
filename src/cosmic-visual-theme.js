@@ -2,14 +2,14 @@ import * as THREE from 'three';
 
 export const COSMIC_VISUAL_THEME = Object.freeze({
   background: Object.freeze({
-    center: '#121736',
-    mid: '#090B16',
-    edge: '#04050A',
+    center: '#080808',
+    mid: '#080808',
+    edge: '#000000',
   }),
-  fog: '#090B16',
+  fog: '#080808',
   stars: Object.freeze({
-    near: '#BFD4FF',
-    far: '#8FB0FF',
+    near: '#FFFFFF',
+    far: '#A6A6A6',
   }),
   metal: Object.freeze({
     frame: '#6B7689',
@@ -32,7 +32,7 @@ export const COSMIC_VISUAL_THEME = Object.freeze({
 });
 
 export function createCosmicBackground({ quality = 'high' } = {}) {
-  const count = quality === 'low' ? 220 : quality === 'medium' ? 520 : 900;
+  const count = quality === 'low' ? 220 : quality === 'medium' ? 700 : 1600;
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
   const near = new THREE.Color(COSMIC_VISUAL_THEME.stars.near);
@@ -57,7 +57,7 @@ export function createCosmicBackground({ quality = 'high' } = {}) {
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
   const material = new THREE.PointsMaterial({
-    size: quality === 'low' ? 0.055 : 0.075,
+    size: quality === 'low' ? 0.055 : quality === 'medium' ? 0.085 : 0.095,
     sizeAttenuation: true,
     vertexColors: true,
     transparent: true,

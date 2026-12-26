@@ -63,14 +63,21 @@ export function createSimplePendulum(xStage = 1.9) {
 
   // Realistic lab bob: a brass cylinder with a tapered bottom and a hook.
   const bob = new THREE.Group();
-  const brassMaterial = createMetalMaterial(visual.bodyColor, { roughness: 0.32, metalness: 0.78 });
-  const bobBody = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 32), brassMaterial);
-  const bobTip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.06, 32), brassMaterial);
-  bobTip.position.y = -0.12;
-  bobTip.rotation.x = Math.PI;
+  const brassMaterial = createMetalMaterial(visual.bodyColor, {
+    roughness: 0.32,
+    metalness: 0.78,
+    emissive: visual.bodyColor,
+    emissiveIntensity: 0.32,
+  });
+  const bobBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.32, 3, 3, 3), brassMaterial);
+  const bobTip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.24, 2, 2, 2), brassMaterial);
+  bobTip.position.y = -0.125;
   const bobHook = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 12, 24), brassMaterial);
   bobHook.position.y = 0.11;
   bob.add(bobBody, bobTip, bobHook);
+  const massLabel = createLabel('m1', { color: '#f8fafc', size: 0.34 });
+  massLabel.position.set(0, 0.02, 0.22);
+  bob.add(massLabel);
   group.add(bob);
 
   const stringMaterial = createMaterial('#475569', { roughness: 0.75, metalness: 0.1 });

@@ -144,8 +144,16 @@ export function rodInertiaCenter(M, L) {
   return M * L ** 2 / 12;
 }
 
-export function torsionInertia({ M, L, m, r }) {
-  return rodInertiaCenter(M, L) + 2 * m * r ** 2;
+export function torsionInertia({ M, L, m = 0, r = 0, masses }) {
+  const pointMasses = Array.isArray(masses)
+    ? masses.filter((mass) => mass && mass.m > 0)
+    : [
+        m > 0 ? { m, r } : null,
+        m > 0 ? { m, r } : null,
+      ].filter(Boolean);
+
+  return rodInertiaCenter(M, L)
+    + pointMasses.reduce((sum, mass) => sum + mass.m * mass.r ** 2, 0);
 }
 
 export function torsionOmega0(k, I) {
@@ -156,19 +164,37 @@ export function torsionT0(k, I) {
   return 2 * Math.PI * Math.sqrt(I / k);
 }
 
-export function torsionState({ M, L, m, r, k, thetaMax, t, phi = 0 }) {
-  const I = torsionInertia({ M, L, m, r });
-  const omega0 = torsionOmega0(k, I);
+export function torsionWireK({ k, rWire, LWire, baseR = rWire, baseL = LWire }) {
+  const baseConstant = Number(k);
+  const radius = Number(rWire);
+  const length = Number(LWire);
+  const referenceRadius = Number(baseR);
+  const referenceLength = Number(baseL);
+  if (![baseConstant, radius, length, referenceRadius, referenceLength].every(Number.isFinite)
+    || baseConstant <= 0 || radius <= 0 || length <= 0
+    || referenceRadius <= 0 || referenceLength <= 0) {
+    throw new RangeError('torsion wire stiffness requires positive finite dimensions');
+  }
+  return baseConstant * (radius / referenceRadius) ** 4 * (referenceLength / length);
+}
+
+export function torsionState({ M, L, m, r, k, thetaMax, t, phi = 0, masses, rWire, LWire, baseR, baseL }) {
+  const I = torsionInertia({ M, L, m, r, masses });
+  const effectiveK = rWire != null && LWire != null
+    ? torsionWireK({ k, rWire, LWire, baseR, baseL })
+    : k;
+  const omega0 = torsionOmega0(effectiveK, I);
   const phase = omega0 * t + phi;
   const theta = thetaMax * Math.cos(phase);
   const omega = -omega0 * thetaMax * Math.sin(phase);
   const alpha = -(omega0 ** 2) * theta;
-  const torque = -k * theta;
-  const Ep = 0.5 * k * theta ** 2;
+  const torque = -effectiveK * theta;
+  const Ep = 0.5 * effectiveK * theta ** 2;
   const Ek = 0.5 * I * omega ** 2;
 
   return {
     I,
+    k: effectiveK,
     omega0,
     T0: torsionT0(k, I),
     phase,

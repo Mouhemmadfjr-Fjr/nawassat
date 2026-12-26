@@ -20,7 +20,10 @@ import { gameLevels } from './game/levels.js';
 import { createLabRoomAsync, disposeLabRoom } from './game/lab-room.js';
 import { mountMobileControls } from './game/game-ui.js';
 import { cameraActionFromKeyboard, clampCameraDistance } from './scene-camera.js';
+import { togglePanMode, getTwoFingerPanDelta } from './camera-pan.js';
 import { gsap } from 'gsap';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import { showPwaInstallNotice } from './pwa-install.js';
 import {
   applyAppearance,
@@ -32,8 +35,8 @@ import './style.css';
 const sessionPreferences = readSessionPreferences();
 applyAppearance(sessionPreferences.appearance);
 const qualityOptions = {
-  high: { pixelRatio: 2, mobilePixelRatio: 1.2, shadowMapSize: 1024 },
-  medium: { pixelRatio: 1.25, mobilePixelRatio: 1, shadowMapSize: 512 },
+  high: { pixelRatio: 3, mobilePixelRatio: 2, shadowMapSize: 2048 },
+  medium: { pixelRatio: 1.5, mobilePixelRatio: 1.25, shadowMapSize: 1024 },
   low: { pixelRatio: 1, shadowMapSize: 512 },
 };
 const isMobileViewport = () => navigator.maxTouchPoints > 0
@@ -51,16 +54,7 @@ const hasLowResources = (navigator.hardwareConcurrency || 8) <= 4
   || document.documentElement.classList.contains('lite');
 const shouldStartLow = Boolean(navigator.connection?.saveData)
   || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let qualityPreference = 'auto';
-try {
-  const savedQuality = window.localStorage.getItem('scene-quality');
-  if (['auto', 'high', 'medium', 'low'].includes(savedQuality)) qualityPreference = savedQuality;
-} catch (error) {
-  console.error('تعذر قراءة تفضيل جودة المشهد المحفوظ.', error);
-}
-let qualityLevel = qualityPreference === 'auto'
-  ? (shouldStartLow ? 'low' : hasLowResources ? 'medium' : 'high')
-  : qualityPreference;
+let qualityLevel = shouldStartLow ? 'low' : hasLowResources ? 'medium' : 'high';
 let lightPerformanceMode = qualityLevel === 'low';
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -111,6 +105,11 @@ let sceneRuntimeNotice = null;
 const roomLevels = {};
 const roomLoads = new Map();
 let walkMode = false;
+let panModeEnabled = false;
+let temporaryPanFromDoubleClick = false;
+let panPointerId = null;
+let panMousePoint = null;
+let twoFingerTouches = null;
 let walkYaw = 0;
 let walkPitch = 0;
 let walkLookPointerId = null;
@@ -378,7 +377,11 @@ function applySceneLayout(mode) {
     }
     if (mode === key) floorCenterX = centerX;
   });
-  if (studioFloor) studioFloor.position.x = mode === 'all' ? 0 : floorCenterX;
+  if (studioFloor) {
+    studioFloor.position.x = mode === 'all' ? 0 : floorCenterX;
+    studioFloor.position.y = STUDIO_FLOOR_Y - 4;
+    studioFloor.position.z = mode === 'all' ? 1.25 : 1.55;
+  }
   if (cosmicGrid) cosmicGrid.position.x = mode === 'all' ? 0 : floorCenterX;
 }
 
@@ -416,9 +419,6 @@ const ui = createUI(pendulums, {
   },
   frontView(mode, enabled) {
     frontView(mode, enabled);
-  },
-  setCameraPreset(mode, preset) {
-    setCameraPreset(mode, preset);
   },
   setWalkMode(enabled) {
     walkMode = Boolean(enabled) && activeMode !== 'all';
@@ -478,11 +478,12 @@ mountMobileControls(sceneWrap, movementKeys);
 scene = new THREE.Scene();
 const sceneAppearanceColors = getAppearanceSceneColors(sessionPreferences.appearance);
 scene.background = new THREE.Color(COSMIC_VISUAL_THEME.background.center);
-scene.fog = new THREE.Fog(COSMIC_VISUAL_THEME.fog, 58, 170);
+scene.fog = null;
 try {
   renderer = new THREE.WebGLRenderer({
-    antialias: qualityLevel === 'high',
+    antialias: true,
     alpha: false,
+    preserveDrawingBuffer: false,
     powerPreference: 'high-performance',
   });
 } catch (error) {
@@ -536,11 +537,16 @@ orbitControls.enableDamping = true;
 orbitControls.enableZoom = true;
 orbitControls.enablePan = true;
 orbitControls.enableRotate = true;
+orbitControls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+orbitControls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
+orbitControls.mouseButtons.MIDDLE = THREE.MOUSE.DOLLY;
+orbitControls.touches.ONE = THREE.TOUCH.ROTATE;
+orbitControls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
 orbitControls.minPolarAngle = THREE.MathUtils.degToRad(10);
 orbitControls.maxPolarAngle = THREE.MathUtils.degToRad(85);
 orbitControls.target.set(0, 0.6, 0);
 renderer.shadowMap.enabled = qualityLevel !== 'low';
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
 renderer.setClearColor(COSMIC_VISUAL_THEME.background.center);
@@ -553,21 +559,31 @@ keyLight.shadow.camera.left = -20;
 keyLight.shadow.camera.right = 20;
 keyLight.shadow.camera.top = 15;
 keyLight.shadow.camera.bottom = -10;
-keyLight.shadow.bias = -0.0001;
-keyLight.shadow.radius = 6;
+keyLight.shadow.bias = -0.00005;
+keyLight.shadow.normalBias = 0.015;
+keyLight.shadow.radius = 3;
+keyLight.shadow.autoUpdate = true;
 scene.add(keyLight);
 // الإضاءتان الجانبية والعلوية موحّدتان الآن عبر cosmic-visual-theme.js.
 
 scene.environmentIntensity = 0.68;
-scene.fog.color.set(COSMIC_VISUAL_THEME.fog);
+scene.fog = null;
 studioFloor = createStudioFloor({
-  color: '#090B16',
-  width: 4,
-  depth: 4,
+  color: '#1E5AA8',
+  width: 22.68,
+  depth: 17.64,
+  curvature: 0.5,
 });
+
+const earthTexture = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}earth-atmosphere.jpg`);
+earthTexture.colorSpace = THREE.SRGBColorSpace;
+earthTexture.anisotropy = 8;
+studioFloor.material.map = earthTexture;
+studioFloor.material.color.set('#FFFFFF');
+studioFloor.material.needsUpdate = true;
 scene.add(studioFloor);
 
-cosmicGrid = new THREE.GridHelper(4, 8, '#9EB5D8', '#273858');
+cosmicGrid = new THREE.GridHelper(4, 8, '#4A4A4A', '#202020');
 cosmicGrid.name = 'fixed-cosmic-floor-grid';
 cosmicGrid.position.set(0, STUDIO_FLOOR_Y - 1.25, 0);
 cosmicGrid.material.transparent = true;
@@ -578,8 +594,9 @@ scene.add(cosmicGrid);
 window.addEventListener('appearancechange', ({ detail }) => {
   const nextSceneColors = getAppearanceSceneColors(detail?.appearance);
   scene.background.set(COSMIC_VISUAL_THEME.background.center);
-  scene.fog.color.set(COSMIC_VISUAL_THEME.fog);
-  studioFloor.material.color.set('#090B16');
+  scene.fog = null;
+  studioFloor.material.color.set('#FFFFFF');
+  studioFloor.position.y = STUDIO_FLOOR_Y - 4;
   renderer.setClearColor(COSMIC_VISUAL_THEME.background.center);
   requestSceneRender();
 });
@@ -624,9 +641,6 @@ function createEffectComposer() {
 }
 if (qualityLevel !== 'low') createEffectComposer();
 
-const qualitySelect = document.querySelector('#scene-quality');
-if (!qualitySelect) throw new Error('The scene quality selector is missing.');
-qualitySelect.value = qualityPreference;
 let interactionActive = false;
 let interactionEndTimeout = 0;
 let pixelRatioAnimation = 0;
@@ -694,7 +708,9 @@ function applyQualityLevel(nextQuality) {
   lightPerformanceMode = qualityLevel === 'low';
   renderer.shadowMap.enabled = qualityLevel !== 'low';
   keyLight.castShadow = qualityLevel !== 'low';
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.needsUpdate = true;
+  scene.fog = null;
   const nextShadowMapSize = qualityOptions[qualityLevel].shadowMapSize;
   if (keyLight.shadow.mapSize.x !== nextShadowMapSize) {
     keyLight.shadow.map?.dispose();
@@ -710,26 +726,6 @@ function applyQualityLevel(nextQuality) {
   vignettePass && (vignettePass.enabled = qualityLevel !== 'low' && realismEnabled);
   animatePixelRatio(targetPixelRatio(), 180);
 }
-
-function detectAutomaticQuality() {
-  if (shouldStartLow) return 'low';
-  return hasLowResources ? 'medium' : 'high';
-}
-
-qualitySelect.addEventListener('change', () => {
-  qualityPreference = qualitySelect.value;
-  frameRateStart = 0;
-  frameRateCount = 0;
-  lowFpsWindows = 0;
-  highFpsWindows = 0;
-  lastAutomaticQualityChange = performance.now();
-  try {
-    window.localStorage.setItem('scene-quality', qualityPreference);
-  } catch (error) {
-    console.error('تعذر حفظ تفضيل جودة المشهد.', error);
-  }
-  applyQualityLevel(qualityPreference === 'auto' ? detectAutomaticQuality() : qualityPreference);
-});
 
 orbitControls.addEventListener('start', beginCameraInteraction);
 orbitControls.addEventListener('end', endCameraInteraction);
@@ -796,7 +792,176 @@ const dragRaycaster = new THREE.Raycaster();
 const dragPointer = new THREE.Vector2();
 const dragWorldPoint = new THREE.Vector3();
 let sceneDrag = null;
-dragCanvas.setAttribute('aria-label', 'المشهد ثلاثي الأبعاد؛ اسحب الكتلة أو الساق لتغيير وضع البداية ثم أفلت، أو اسحب بالفأرة لتدوير الكاميرا.');
+const dragCanvasTouches = new Map();
+
+const torsionMassEditor = document.createElement('aside');
+torsionMassEditor.className = 'torsion-mass-editor';
+torsionMassEditor.setAttribute('aria-label', 'لوحة تعديل كتلة نواس الفتل');
+torsionMassEditor.hidden = true;
+torsionMassEditor.innerHTML = `
+  <div class="torsion-mass-editor-title"><strong data-editor-name>m1</strong><span data-editor-subtitle>كتلة مختارة</span></div>
+  <div data-editor-mass-fields>
+    <label><span>الوزن (kg)</span><input data-editor-weight type="number" inputmode="decimal" lang="en" dir="ltr" min="0.01" max="0.5" step="0.01" value="0.10"></label>
+    <label class="torsion-mass-radius-control">
+      <span>بعد الكتلة عن مركز تعليق الجسم</span>
+      <input data-editor-radius type="range" min="0" max="0.5" step="0.01" value="0.25">
+      <output data-editor-radius-value></output>
+    </label>
+  </div>
+  <div data-editor-rod-fields hidden>
+    <label><span>طول الساق L (m)</span><input data-editor-length type="number" inputmode="decimal" lang="en" dir="ltr" min="0.01" max="1.5" step="0.01" value="1"><button type="button" data-editor-reset-length title="إعادة طول الساق إلى 1 m">استعادة</button></label>
+    <label><span>كتلة الساق M (kg)</span><input data-editor-rod-mass type="number" inputmode="decimal" lang="en" dir="ltr" min="0" max="0.5" step="0.01" value="0"></label>
+  </div>
+  <button type="button" data-editor-close>تم</button>
+`;
+dragCanvas.parentElement?.append(torsionMassEditor);
+
+function syncTorsionMassEditor() {
+  if (activeMode !== 'torsion') {
+    torsionMassEditor.hidden = true;
+    return;
+  }
+  const pendulum = pendulums.torsion;
+  const massId = pendulum.group.userData.selectedTorsionMassId;
+  const mass = pendulum.params.masses.find((item) => item.id === massId);
+  const rodEditing = Boolean(pendulum.group.userData.selectedTorsionRod);
+  const massEditing = Boolean(pendulum.group.userData.selectedTorsionMass && mass);
+  const editing = rodEditing || massEditing;
+  torsionMassEditor.hidden = !editing;
+  if (!editing) return;
+
+  const massFields = torsionMassEditor.querySelector('[data-editor-mass-fields]');
+  const rodFields = torsionMassEditor.querySelector('[data-editor-rod-fields]');
+  const titleName = torsionMassEditor.querySelector('[data-editor-name]');
+  const subtitle = torsionMassEditor.querySelector('[data-editor-subtitle]');
+  massFields.hidden = rodEditing;
+  rodFields.hidden = !rodEditing;
+
+  if (rodEditing) {
+    titleName.textContent = 'L';
+    subtitle.textContent = 'الساق مختارة';
+    torsionMassEditor.querySelector('[data-editor-length]').value = Number(pendulum.params.L).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 3 });
+    torsionMassEditor.querySelector('[data-editor-rod-mass]').value = Number(pendulum.params.M).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 3 });
+  } else {
+    titleName.textContent = mass.id;
+    subtitle.textContent = 'كتلة مختارة';
+  }
+
+  if (!massEditing) {
+    returnPositionTorsionEditor(pendulum);
+    return;
+  }
+
+  const weightInput = torsionMassEditor.querySelector('[data-editor-weight]');
+  weightInput.value = Number(mass.m).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 3 });
+
+  const radiusInput = torsionMassEditor.querySelector('[data-editor-radius]');
+  const maximumRadius = pendulum.params.L / 2;
+  radiusInput.max = String(Math.min(0.5, maximumRadius));
+  radiusInput.step = '0.005';
+  radiusInput.value = String(THREE.MathUtils.clamp(mass.r, 0, maximumRadius));
+  const radiusValue = torsionMassEditor.querySelector('[data-editor-radius-value]');
+  if (radiusValue) {
+    const normalizedRadius = maximumRadius > 0 ? mass.r / pendulum.params.L : 0;
+    radiusValue.innerHTML = '';
+    radiusValue.dir = 'ltr';
+    radiusValue.dataset.katexRendered = '';
+    katex.render(`r=${mass.r.toFixed(3)}\\,\\mathrm{m}=\\frac{${normalizedRadius.toFixed(3)}L}{1}`, radiusValue, {
+      throwOnError: false,
+      displayMode: false,
+    });
+  }
+
+  returnPositionTorsionEditor(pendulum);
+}
+
+function returnPositionTorsionEditor(pendulum) {
+  const beam = pendulum.group.userData.beam;
+  if (beam) {
+    const beamPosition = beam.getWorldPosition(new THREE.Vector3()).project(camera);
+    const bounds = dragCanvas.getBoundingClientRect();
+    const editorWidth = torsionMassEditor.offsetWidth || 196;
+    const editorHeight = torsionMassEditor.offsetHeight || 150;
+    const beamLeft = (beamPosition.x * 0.5 + 0.5) * bounds.width;
+    const beamTop = (-beamPosition.y * 0.5 + 0.5) * bounds.height;
+    const left = THREE.MathUtils.clamp(beamLeft - editorWidth / 2, 8, bounds.width - editorWidth - 8);
+    const top = THREE.MathUtils.clamp(beamTop + 20, 8, bounds.height - editorHeight - 8);
+    torsionMassEditor.style.left = `${left}px`;
+    torsionMassEditor.style.top = `${top}px`;
+  }
+}
+
+const torsionWeightInput = torsionMassEditor.querySelector('[data-editor-weight]');
+const torsionRadiusInput = torsionMassEditor.querySelector('[data-editor-radius]');
+torsionWeightInput.addEventListener('input', () => {
+  if (activeMode !== 'torsion') return;
+  const pendulum = pendulums.torsion;
+  const mass = pendulum.params.masses.find((item) => item.id === pendulum.group.userData.selectedTorsionMassId);
+  if (!mass) return;
+  const weight = Number(torsionWeightInput.value);
+  if (!Number.isFinite(weight)) return;
+  mass.m = THREE.MathUtils.clamp(weight, 0.01, 0.5);
+  pendulum.reset();
+  ui.syncControls();
+  syncTorsionMassEditor();
+});
+const torsionLengthInput = torsionMassEditor.querySelector('[data-editor-length]');
+const torsionRodMassInput = torsionMassEditor.querySelector('[data-editor-rod-mass]');
+torsionLengthInput.addEventListener('input', () => {
+  if (activeMode !== 'torsion') return;
+  const pendulum = pendulums.torsion;
+  const length = Number(torsionLengthInput.value);
+  if (!Number.isFinite(length)) return;
+  pendulum.params.L = THREE.MathUtils.clamp(length, 0.01, 1.5);
+  if (length <= 0) torsionLengthInput.value = '0.01';
+  pendulum.reset();
+  ui.syncControls();
+  syncTorsionMassEditor();
+});
+torsionMassEditor.querySelector('[data-editor-reset-length]').addEventListener('click', () => {
+  if (activeMode !== 'torsion') return;
+  const pendulum = pendulums.torsion;
+  pendulum.params.L = 1;
+  torsionLengthInput.value = '1';
+  pendulum.reset();
+  ui.syncControls();
+  syncTorsionMassEditor();
+});
+torsionRodMassInput.addEventListener('input', () => {
+  if (activeMode !== 'torsion') return;
+  const pendulum = pendulums.torsion;
+  const rodMass = Number(torsionRodMassInput.value);
+  if (!Number.isFinite(rodMass)) return;
+  pendulum.params.M = THREE.MathUtils.clamp(rodMass, 0, 0.5);
+  pendulum.reset();
+  ui.syncControls();
+  syncTorsionMassEditor();
+});
+torsionRadiusInput.addEventListener('input', () => {
+  if (activeMode !== 'torsion') return;
+  const pendulum = pendulums.torsion;
+  const mass = pendulum.params.masses.find((item) => item.id === pendulum.group.userData.selectedTorsionMassId);
+  if (!mass) return;
+  const maximumRadius = pendulum.params.L / 2;
+  mass.r = THREE.MathUtils.clamp(Number(torsionRadiusInput.value), 0, maximumRadius);
+  mass.angle = mass.r > 0 ? (mass.angle ?? 0) : 0;
+  pendulum.reset();
+  ui.syncControls();
+  syncTorsionMassEditor();
+});
+torsionMassEditor.querySelector('[data-editor-close]').addEventListener('click', () => {
+  if (activeMode === 'torsion') {
+    pendulums.torsion.group.userData.selectedTorsionMass = false;
+    pendulums.torsion.group.userData.selectedTorsionMassId = null;
+    pendulums.torsion.group.userData.selectedTorsionRod = false;
+  }
+  torsionMassEditor.hidden = true;
+  ui.setPlayback(false);
+  ui.state.play = false;
+  ui.syncControls();
+});
+
+dragCanvas.setAttribute('aria-label', 'المشهد ثلاثي الأبعاد؛ اسحب الكتلة أو الساق لتغيير وضع البداية ثم أفلت، أو انقر مرتين بالفأرة لتفعيل الإزاحة.');
 
 function pointerNdc(event) {
   const bounds = dragCanvas.getBoundingClientRect();
@@ -826,6 +991,13 @@ function sceneHit(event) {
     const { rod, masses } = pendulums.torsion.group.userData;
     const hit = dragRaycaster.intersectObjects([rod, ...masses], true)[0];
     const part = hit?.object?.userData?.torsionPart;
+    if (part === 'mass') {
+      return {
+        part,
+        object: hit.object,
+        massId: hit.object.userData.torsionMassId,
+      };
+    }
     return part ? { part, object: hit.object } : null;
   }
   return null;
@@ -850,8 +1022,43 @@ function clampDragAngle(value) {
   return Math.max(-1.05, Math.min(1.05, value));
 }
 
+function panCameraInScreenSpace(deltaX, deltaY) {
+  if (!camera || !orbitControls) return;
+  const distance = camera.position.distanceTo(orbitControls.target);
+  const height = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * distance);
+  const width = height * (dragCanvas.clientWidth / Math.max(1, dragCanvas.clientHeight));
+  const panScaleX = width / Math.max(1, dragCanvas.clientWidth);
+  const panScaleY = height / Math.max(1, dragCanvas.clientHeight);
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+  const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+  const panOffset = right.multiplyScalar(-deltaX * panScaleX)
+    .add(up.multiplyScalar(deltaY * panScaleY));
+  camera.position.add(panOffset);
+  orbitControls.target.add(panOffset);
+  orbitControls.update();
+  beginCameraInteraction();
+  requestSceneRender();
+}
+
+function applyPanMode(enabled) {
+  panModeEnabled = Boolean(enabled);
+  orbitControls.enabled = !walkMode;
+  orbitControls.enableRotate = !panModeEnabled;
+  orbitControls.enablePan = panModeEnabled || true;
+  orbitControls.mouseButtons.LEFT = panModeEnabled
+    ? THREE.MOUSE.PAN
+    : THREE.MOUSE.ROTATE;
+  dragCanvas.style.cursor = panModeEnabled ? 'grabbing' : '';
+  if (panModeEnabled) orbitControls.update();
+}
+
 function startSceneDrag(event) {
   if (sceneDrag || activeMode === 'all' || event.button !== 0) return;
+  if (panModeEnabled) {
+    dragCanvas.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+    return;
+  }
   const hit = sceneHit(event);
   if (!hit) {
     if (!walkMode) return;
@@ -871,6 +1078,24 @@ function startSceneDrag(event) {
     moved: false,
     wasPlaying: ui.state.play,
   };
+  if (activeMode === 'torsion' && hit.part === 'rod') {
+    pendulum.group.userData.selectedTorsionRod = true;
+    pendulum.group.userData.selectedTorsionMass = false;
+    pendulum.group.userData.selectedTorsionMassId = null;
+    ui.syncControls();
+    syncTorsionMassEditor();
+  }
+  if (activeMode === 'torsion' && hit.part === 'mass') {
+    pendulum.group.userData.selectedTorsionRod = false;
+    pendulum.group.userData.selectedTorsionMassId = hit.massId;
+    pendulum.group.userData.selectedTorsionMass = true;
+    ui.syncControls();
+    syncTorsionMassEditor();
+    const selectedEditor = document.querySelector('#scene-controls-panel');
+    if (selectedEditor?.hidden) {
+      document.querySelector('#scene-controls-toggle')?.click();
+    }
+  }
   if (activeMode === 'spring') {
     state.startX = pendulum.stats().x;
     state.worldPerPixel = springWorldPerPixel();
@@ -881,14 +1106,16 @@ function startSceneDrag(event) {
     state.pointerAngle = pointerAngleAt(state, event) ?? state.startAngle;
   } else if (activeMode === 'torsion') {
     state.startAngle = pendulum.stats().theta;
-    state.startRadius = pendulum.params.r;
-    state.massDirection = Math.sign(hit.object?.position?.x || 0) || 1;
+    state.massId = hit.massId;
+    state.pivot = pendulum.group.userData.rotor.position.clone().add(pendulum.group.position);
+    state.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -state.pivot.y);
   }
   sceneDrag = state;
   dragCanvas.setPointerCapture?.(event.pointerId);
   ui.setPlayback(false);
+  ui.state.play = false;
   orbitControls.enabled = false;
-  dragCanvas.style.cursor = 'grabbing';
+  dragCanvas.style.cursor = panModeEnabled ? 'grabbing' : 'grabbing';
   event.preventDefault();
 }
 
@@ -916,16 +1143,31 @@ function updateSceneDrag(event) {
     const deltaX = event.clientX - drag.startClientX;
     if (drag.part === 'rod') {
       pendulum.setInitialAngle(drag.startAngle + deltaX * 0.005);
-    } else {
+    } else if (drag.part === 'mass' && drag.massId) {
+      const mass = pendulum.params.masses?.find((item) => item.id === drag.massId);
+      if (!mass) return;
+
+      pointerNdc(event);
+      dragRaycaster.setFromCamera(dragPointer, camera);
+      if (!dragRaycaster.ray.intersectPlane(drag.plane, dragWorldPoint)) return;
+
+      const pivotWorld = drag.pivot.clone();
+      const radialX = dragWorldPoint.x - pivotWorld.x;
       const maximumRadius = Math.min(0.5, pendulum.params.L / 2);
-      pendulum.params.r = Math.max(
+      mass.r = THREE.MathUtils.clamp(
+        Math.abs(radialX) / Math.max(1, pendulum.group.userData.rodScale ?? 4.4),
         0.02,
-        Math.min(maximumRadius, drag.startRadius + drag.massDirection * deltaX * 0.0025),
+        maximumRadius,
       );
+      mass.r = THREE.MathUtils.clamp(mass.r, 0.02, maximumRadius);
+      mass.angle = radialX >= 0 ? 0 : Math.PI;
+      mass.x = radialX >= 0 ? mass.r : -mass.r;
+      mass.z = 0;
       pendulum.setInitialAngle(drag.startAngle);
     }
   }
   ui.syncControls();
+  syncTorsionMassEditor();
   event.preventDefault();
 }
 
@@ -939,6 +1181,10 @@ function finishSceneDrag(event) {
   const drag = sceneDrag;
   sceneDrag = null;
   orbitControls.enabled = !walkMode;
+  if (drag.mode === 'torsion') {
+    pendulums.torsion.group.userData.selectedTorsionMass = true;
+  }
+  syncTorsionMassEditor();
   if (dragCanvas.hasPointerCapture?.(event.pointerId)) {
     dragCanvas.releasePointerCapture(event.pointerId);
   }
@@ -947,12 +1193,58 @@ function finishSceneDrag(event) {
     ui.syncControls();
     ui.refresh();
   }
-  ui.setPlayback(drag.moved || drag.wasPlaying);
-  dragCanvas.style.cursor = '';
+  if (drag.mode === 'torsion' && (drag.part === 'mass' || drag.part === 'rod')) {
+    ui.setPlayback(false);
+    ui.state.play = false;
+  } else {
+    ui.setPlayback(drag.moved || drag.wasPlaying);
+  }
+  dragCanvas.style.cursor = panModeEnabled ? 'grabbing' : '';
 }
 
-dragCanvas.addEventListener('pointerdown', startSceneDrag);
+dragCanvas.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'mouse' && temporaryPanFromDoubleClick && event.button === 0) {
+    panPointerId = event.pointerId;
+    panMousePoint = { x: event.clientX, y: event.clientY };
+    temporaryPanFromDoubleClick = false;
+    applyPanMode(true);
+    dragCanvas.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  }
+  if (event.pointerType === 'touch') {
+    const activeTouches = [...dragCanvasTouches.values()].filter((touch) => touch.pointerId !== event.pointerId);
+    dragCanvasTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (activeTouches.length === 0 && dragCanvasTouches.size === 1) {
+      twoFingerTouches = null;
+    }
+  }
+  if (!panModeEnabled) startSceneDrag(event);
+});
 dragCanvas.addEventListener('pointermove', (event) => {
+  if (event.pointerType === 'mouse' && panModeEnabled && event.pointerId === panPointerId && panMousePoint) {
+    const deltaX = event.clientX - panMousePoint.x;
+    const deltaY = event.clientY - panMousePoint.y;
+    panMousePoint = { x: event.clientX, y: event.clientY };
+    panCameraInScreenSpace(deltaX, deltaY);
+    event.preventDefault();
+    return;
+  }
+  if (event.pointerType === 'touch' && dragCanvasTouches.has(event.pointerId)) {
+    dragCanvasTouches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (dragCanvasTouches.size === 2) {
+      const currentTouches = [...dragCanvasTouches.values()].map(({ x, y }) => ({ x, y }));
+      if (!twoFingerTouches) {
+        twoFingerTouches = currentTouches;
+      } else {
+        const delta = getTwoFingerPanDelta(twoFingerTouches, currentTouches);
+        if (delta) panCameraInScreenSpace(delta.x, delta.y);
+        twoFingerTouches = currentTouches;
+      }
+      event.preventEvent?.();
+      event.preventDefault();
+      return;
+    }
+  }
 if (walkMode && walkLookPointerId === event.pointerId) {
   const deltaX = event.clientX - walkLookPoint.x;
   const deltaY = event.clientY - walkLookPoint.y;
@@ -971,19 +1263,68 @@ if (walkMode && walkLookPointerId === event.pointerId) {
   return;
 }
   if (!sceneDrag) {
-    dragCanvas.style.cursor = activeMode !== 'all' && sceneHit(event) ? 'grab' : '';
+    dragCanvas.style.cursor = panModeEnabled
+      ? 'grabbing'
+      : (activeMode !== 'all' && sceneHit(event) ? 'grab' : '');
     return;
   }
   updateSceneDrag(event);
 });
-dragCanvas.addEventListener('pointerup', finishSceneDrag);
-dragCanvas.addEventListener('pointercancel', finishSceneDrag);
+dragCanvas.addEventListener('pointerup', (event) => {
+  dragCanvasTouches.delete(event.pointerId);
+  if (dragCanvasTouches.size < 2) twoFingerTouches = null;
+  if (event.pointerId === panPointerId) {
+    panPointerId = null;
+    panMousePoint = null;
+    temporaryPanFromDoubleClick = false;
+    applyPanMode(false);
+  }
+  finishSceneDrag(event);
+});
+dragCanvas.addEventListener('pointercancel', (event) => {
+  dragCanvasTouches.delete(event.pointerId);
+  if (dragCanvasTouches.size < 2) twoFingerTouches = null;
+  if (event.pointerId === panPointerId) {
+    panPointerId = null;
+    panMousePoint = null;
+    temporaryPanFromDoubleClick = false;
+    applyPanMode(false);
+  }
+  finishSceneDrag(event);
+});
 // Fallback in case pointer capture is unavailable on some browsers.
-window.addEventListener('pointerup', finishSceneDrag);
-window.addEventListener('pointercancel', finishSceneDrag);
-dragCanvas.addEventListener('dblclick', () => {
-  ui.stopWalkMode();
-  frontView(activeMode, ui.state.showFresnel);
+window.addEventListener('pointerup', (event) => {
+  dragCanvasTouches.delete(event.pointerId);
+  if (dragCanvasTouches.size < 2) twoFingerTouches = null;
+  if (event.pointerId === panPointerId) {
+    panPointerId = null;
+    panMousePoint = null;
+    temporaryPanFromDoubleClick = false;
+    applyPanMode(false);
+  }
+});
+window.addEventListener('pointercancel', (event) => {
+  dragCanvasTouches.delete(event.pointerId);
+  if (dragCanvasTouches.size < 2) twoFingerTouches = null;
+  if (event.pointerId === panPointerId) {
+    panPointerId = null;
+    panMousePoint = null;
+    temporaryPanFromDoubleClick = false;
+    applyPanMode(false);
+  }
+});
+dragCanvas.addEventListener('dblclick', (event) => {
+  if (event.button !== 0) return;
+  panPointerId = event.pointerId || 1;
+  panMousePoint = { x: event.clientX, y: event.clientY };
+  temporaryPanFromDoubleClick = false;
+  panModeEnabled = true;
+  orbitControls.enableRotate = false;
+  orbitControls.enablePan = true;
+  orbitControls.mouseButtons.LEFT = THREE.MOUSE.PAN;
+  dragCanvas.style.cursor = 'grabbing';
+  dragCanvas.setPointerCapture?.(panPointerId);
+  event.preventDefault();
 });
 
 const clock = new THREE.Clock();
@@ -1003,6 +1344,7 @@ const allPendulums = Object.values(pendulums);
 const animationFlags = {
   play: false,
   showForces: true,
+  showTorsionCircle: false,
   showLabels: true,
   detail: true,
   showFresnel: true,
@@ -1161,7 +1503,6 @@ function updateSpringTrail() {
 }
 
 function updateAutomaticQuality(timestamp) {
-  if (qualityPreference !== 'auto') return;
   if (!frameRateStart) frameRateStart = timestamp;
   frameRateCount += 1;
   const elapsed = timestamp - frameRateStart;
@@ -1200,6 +1541,7 @@ function animate(timestamp) {
   moveFirstPerson(dt);
   animationFlags.play = Boolean(ui.state.play);
   animationFlags.showForces = Boolean(ui.state.showForces);
+  animationFlags.showTorsionCircle = Boolean(ui.state.showTorsionCircle);
   animationFlags.showLabels = Boolean(ui.state.showLabels);
   animationFlags.detail = activeMode !== 'all';
   animationFlags.showFresnel = Boolean(ui.state.showFresnel);

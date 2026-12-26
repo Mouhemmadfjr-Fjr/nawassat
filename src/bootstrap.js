@@ -4,10 +4,11 @@ if (!app) throw new Error('The application root element #app is missing.');
 
 function showLoadError(error) {
   console.error('تعذر تحميل مختبر النواسات.', error);
+  const detail = error?.message ? `سبب تقني: ${error.message}` : 'تعذر بدء ملفات التطبيق أو قراءة أحد الأصول.';
   app.innerHTML = `
     <main class="site-loading" role="alert">
       <strong>تعذر تحميل المختبر</strong>
-      <span>تحقق من اتصال الإنترنت ثم أعد المحاولة.</span>
+      <span>${detail}</span>
       <button type="button">إعادة المحاولة</button>
     </main>
   `;

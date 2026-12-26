@@ -12,9 +12,6 @@ const base = process.env.GITHUB_ACTIONS === 'true'
 
 export default defineConfig({
   base,
-  server: {
-    hmr: false,
-  },
   build: {
     chunkSizeWarningLimit: 700,
     rollupOptions: {

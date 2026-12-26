@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import test from 'node:test';
-import { COLORS, createDashedLine, createGlossMaterial, createLabel, createMetalMaterial, createStudioFloor, STUDIO_FLOOR_Y } from './common.js';
+import { COLORS, createDashedLine, createGlossMaterial, createLabel, createMetalMaterial, createStudioFloor, STUDIO_FLOOR_Y, updateLabelText } from './common.js';
 
 test('scene labels use larger, heavier, high-contrast lettering', () => {
   const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
@@ -17,6 +17,7 @@ test('scene labels use larger, heavier, high-contrast lettering', () => {
       lineColors.push(this.strokeStyle);
       strokeWidths.push(this.lineWidth);
     },
+    clearRect() {},
     beginPath() {},
     moveTo() {},
     lineTo() {},
@@ -39,8 +40,8 @@ test('scene labels use larger, heavier, high-contrast lettering', () => {
     assert.equal(drawingContext.font, '900 160px Cairo, Arial');
     assert.equal(drawingContext.lineWidth, 32);
     assert.equal(fillColors[0], '#f8fafc');
-    assert.equal(label.scale.x, 0.48 * 3.55 * 5);
-    assert.equal(label.scale.y, 0.48 * 5);
+    assert.equal(label.scale.x, 0.48 * 3.55 * 2.5);
+    assert.equal(label.scale.y, 0.48 * 2.5);
     label.material.map.dispose();
     label.material.dispose();
 
@@ -56,6 +57,49 @@ test('scene labels use larger, heavier, high-contrast lettering', () => {
     assert.equal(strokeWidths[1], 14);
     darkVectorLabel.material.map.dispose();
     darkVectorLabel.material.dispose();
+  } finally {
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
+  }
+});
+
+test('scene labels redraw their canvas texture when the label text changes', () => {
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const drawnTexts = [];
+  const drawingContext = {
+    measureText: () => ({ width: 40 }),
+    strokeText() {},
+    fillText(text) { drawnTexts.push(text); },
+    stroke() {},
+    clearRect() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+  };
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => drawingContext,
+  };
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: { createElement: () => canvas },
+  });
+
+  try {
+    const label = createLabel('m1');
+    const texture = label.material.map;
+    const initialVersion = texture.version;
+
+    updateLabelText(label, 'm1 · 0.10 kg');
+
+    assert.equal(drawnTexts.at(-1), 'm1 · 0.10 kg');
+    assert.equal(texture.version, initialVersion + 1);
+    const drawCount = drawnTexts.length;
+    updateLabelText(label, 'm1 · 0.10 kg');
+    assert.equal(drawnTexts.length, drawCount);
+    texture.dispose();
+    label.material.dispose();
   } finally {
     if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
     else delete globalThis.document;
@@ -104,6 +148,21 @@ test('high-contrast scientific colors remain readable on the dark lab backdrop',
   assert.equal(COLORS.equilibrium, '#cbd5e1');
 });
 
+test('bootstrap distinguishes technical load failures from connectivity advice', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../bootstrap.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /تحقق من اتصال الإنترنت ثم أعد المحاولة/);
+  assert.match(source, /سبب تقني:/);
+});
+
+test('earth texture uses the Vite base URL and is bundled publicly', async () => {
+  const { readFile, access } = await import('node:fs/promises');
+  const source = await readFile(new URL('../main.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /TextureLoader\(\)\.load\(['"]\/earth-atmosphere\.jpg/);
+  assert.match(source, /import\.meta\.env\.BASE_URL.*earth-atmosphere\.jpg/);
+  await access(new URL('../../public/earth-atmosphere.jpg', import.meta.url));
+});
+
 test('studio floor is a matte shadow-receiving plane rather than a room shell', () => {
   const floor = createStudioFloor();
 
@@ -116,6 +175,34 @@ test('studio floor is a matte shadow-receiving plane rather than a room shell', 
   assert.ok(floor.material.roughness >= 0.9);
   assert.equal(floor.material.metalness, 0);
   assert.equal(floor.material.map, null);
+
+  const flatPositions = floor.geometry.getAttribute('position');
+  for (let index = 0; index < flatPositions.count; index += 1) {
+    assert.equal(flatPositions.getZ(index), 0);
+  }
+
+  floor.geometry.dispose();
+  floor.material.dispose();
+});
+
+test('curved studio floor lowers its corners while keeping its center level', () => {
+  const curvature = 0.5;
+  const floor = createStudioFloor({ width: 10.8, depth: 8.4, curvature });
+  const positions = floor.geometry.getAttribute('position');
+  const rowLength = 33;
+  const centerIndex = 12 * rowLength + 16;
+  const cornerIndices = [0, 32, 24 * rowLength, 24 * rowLength + 32];
+
+  assert.equal(positions.count, rowLength * 25);
+  assert.ok(Math.abs(positions.getZ(centerIndex)) < 1e-10);
+  for (const index of cornerIndices) {
+    assert.ok(Math.abs(positions.getZ(index) + curvature) < 1e-10);
+  }
+  assert.equal(floor.geometry.parameters.width, 10.8);
+  assert.equal(floor.geometry.parameters.height, 8.4);
+  assert.equal(floor.position.y, STUDIO_FLOOR_Y);
+  assert.equal(floor.receiveShadow, true);
+  assert.equal(floor.castShadow, false);
 
   floor.geometry.dispose();
   floor.material.dispose();
