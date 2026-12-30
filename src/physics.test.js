@@ -26,6 +26,7 @@ import {
   torsionInertia,
   torsionOmega0,
   torsionState,
+  torsionWireK,
   torsionT0,
 } from './physics.js';
 
@@ -156,12 +157,44 @@ test('spring oscillator identities hold across a deterministic sample of phases'
   }
 });
 
+test('torsion inertia includes an arbitrary point-mass array', () => {
+  const props = torsionState({
+    M: 0.3,
+    L: 1,
+    k: 0.08,
+    thetaMax: 0.5,
+    t: 0,
+    masses: [
+      { id: 'm1', m: 0.1, r: 0.2, angle: 0 },
+      { id: 'm2', m: 0.2, r: 0.45, angle: Math.PI },
+      { id: 'm3', m: 0.05, r: 0.3, angle: Math.PI / 2 },
+      { id: 'm4', m: 0.15, r: 0.35, angle: -Math.PI / 2 },
+    ],
+  });
+
+  assertClose(props.I, 0.3 * 1 ** 2 / 12
+    + 0.1 * 0.2 ** 2
+    + 0.2 * 0.45 ** 2
+    + 0.05 * 0.3 ** 2
+    + 0.15 * 0.35 ** 2);
+});
+
 test('torsion inertia includes the rod and symmetric point masses', () => {
   assertClose(rodInertiaCenter(0.2, 0.4), 2.6667e-3);
   const inertia = torsionInertia({ M: 0.2, L: 0.4, m: 0.05, r: 0.15 });
   assertClose(inertia, 4.9167e-3);
   assertClose(torsionOmega0(0.06, inertia), 3.4933);
   assertClose(torsionT0(0.06, inertia), 1.7986);
+});
+
+test('torsion wire stiffness scales with diameter fourth power and inverse length', () => {
+  assert.equal(typeof torsionWireK, 'function');
+  const base = torsionWireK({ k: 0.1, rWire: 0.001, LWire: 1, baseR: 0.001, baseL: 1 });
+  const doubledDiameter = torsionWireK({ k: 0.1, rWire: 0.002, LWire: 1, baseR: 0.001, baseL: 1 });
+  const doubledLength = torsionWireK({ k: 0.1, rWire: 0.001, LWire: 2, baseR: 0.001, baseL: 1 });
+  assertClose(base, 0.1, 1e-12);
+  assertClose(doubledDiameter, 1.6, 1e-12);
+  assertClose(doubledLength, 0.05, 1e-12);
 });
 
 test('torsion state conserves energy and restores opposite the angle', () => {

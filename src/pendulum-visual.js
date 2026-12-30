@@ -55,3 +55,16 @@ export function getPendulumFrameScale(mode) {
   if (!guide) return new THREE.Vector3(1, 1, 1);
   return new THREE.Vector3(...guide.scale);
 }
+
+export function createPendulumMassMaterial() {
+  return new THREE.MeshPhysicalMaterial({
+    color: '#111111',
+    roughness: 0.34,
+    metalness: 0.12,
+    envMapIntensity: 1.35,
+    clearcoat: 0.08,
+    clearcoatRoughness: 0.3,
+    emissive: '#111111',
+    emissiveIntensity: 0.04,
+  });
+}

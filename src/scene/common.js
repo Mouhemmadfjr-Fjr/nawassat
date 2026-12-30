@@ -59,9 +59,30 @@ export function createGlossMaterial(color, options = {}) {
   });
 }
 
-export function createStudioFloor({ color = '#e6e4dd', width = 140, depth = 60 } = {}) {
+export function createStudioFloor({ color = '#e6e4dd', width = 140, depth = 60, curvature = 0 } = {}) {
+  const curved = curvature > 0;
+  const geometry = new THREE.PlaneGeometry(
+    width,
+    depth,
+    curved ? 32 : 1,
+    curved ? 24 : 1,
+  );
+
+  if (curved) {
+    const positions = geometry.getAttribute('position');
+    const halfWidth = width / 2;
+    const halfDepth = depth / 2;
+    for (let index = 0; index < positions.count; index += 1) {
+      const x = positions.getX(index) / halfWidth;
+      const z = positions.getY(index) / halfDepth;
+      positions.setZ(index, -curvature * (x * x + z * z) / 2);
+    }
+    positions.needsUpdate = true;
+    geometry.computeVertexNormals();
+  }
+
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(width, depth),
+    geometry,
     new THREE.MeshStandardMaterial({ color, roughness: 0.94, metalness: 0 }),
   );
   floor.name = 'studio-floor';
@@ -329,6 +350,23 @@ export function createLabel(text, {
   canvas.height = 360;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Unable to create a canvas context for a scene label.');
+  drawLabelText(canvas, context, text, { color: labelColor, vec, bar, sub });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture,
+    transparent: true,
+    depthTest: false,
+  }));
+  sprite.scale.set(size * 3.55 * 3.5, size * 3.5, 1);
+  sprite.renderOrder = 25;
+  sprite.userData.labelText = text;
+  sprite.userData.labelOptions = { color: labelColor, vec, bar, sub };
+  return sprite;
+}
+
+function drawLabelText(canvas, context, text, { color, vec, bar, sub }) {
+  context.clearRect(0, 0, canvas.width, canvas.height);
   context.font = '900 160px Cairo, Arial';
   context.textAlign = 'left';
   context.textBaseline = 'middle';
@@ -339,7 +377,7 @@ export function createLabel(text, {
   context.font = '900 160px Cairo, Arial';
   context.lineWidth = 32;
   context.strokeStyle = '#111827';
-  context.fillStyle = labelColor;
+  context.fillStyle = color;
   context.strokeText(text, textStart, 180);
   context.fillText(text, textStart, 180);
   if (sub) {
@@ -354,7 +392,7 @@ export function createLabel(text, {
     const lineY = 80;
     context.beginPath();
     context.lineWidth = 16;
-    context.strokeStyle = labelColor;
+    context.strokeStyle = color;
     context.moveTo(lineStart, lineY);
     context.lineTo(lineEnd, lineY);
     context.stroke();
@@ -367,16 +405,19 @@ export function createLabel(text, {
       context.stroke();
     }
   }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthTest: false,
-  }));
-  sprite.scale.set(size * 3.55 * 3.5, size * 3.5, 1);
-  sprite.renderOrder = 25;
-  return sprite;
+}
+
+export function updateLabelText(sprite, text) {
+  if (sprite.userData.labelText === text) return;
+  const texture = sprite.material.map;
+  const canvas = texture?.image;
+  const context = canvas?.getContext('2d');
+  if (!texture?.isCanvasTexture || !context) {
+    throw new Error('Unable to update a scene label without its canvas texture.');
+  }
+  drawLabelText(canvas, context, text, sprite.userData.labelOptions);
+  texture.needsUpdate = true;
+  sprite.userData.labelText = text;
 }
 
 export function createDimensionLine(a, b, {

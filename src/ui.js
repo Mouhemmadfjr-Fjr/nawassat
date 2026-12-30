@@ -31,6 +31,11 @@ import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import { ACCESS_CODE_COUNT, createLocalAccessManager } from './access-codes.js';
 import { applyAppearance, saveSessionPreferences } from './session-preferences.js';
+import {
+  isAnimationPlaying,
+  nextTorsionRotationSpeed,
+  toggleTorsionRotation,
+} from './torsion-motion-controls.js';
 
 const equationResizeObservers = new WeakMap();
 const equationVisibilityObservers = new WeakMap();
@@ -657,6 +662,7 @@ const iconSvg = (name) => {
     sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>',
     play: '<path d="M8 5v14l11-7z"/>',
     pause: '<path d="M8 5v14M16 5v14"/>',
+    speedometer: '<path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 13l4-4M7 18h10"/>',
     reset: '<path d="M4 10a8 8 0 1 1 2 7"/><path d="M4 4v6h6"/>',
     stepBack: '<path d="M6 5v14M18 6l-9 6 9 6z"/>',
     stepForward: '<path d="M18 5v14M6 6l9 6-9 6z"/>',
@@ -689,10 +695,12 @@ const controlDefinitions = {
   ],
   torsion: [
     { key: 'M', label: 'كتلة الساق (M)', unit: 'kg', min: 0, max: 0.5, step: 0.01 },
-    { key: 'L', label: 'طول الساق (L)', unit: 'm', min: 0.2, max: 1, step: 0.01 },
-    { key: 'm', label: 'كتلة الطرف (m)', unit: 'kg', min: 0, max: 0.2, step: 0.01 },
-    { key: 'r', label: 'بعد الكتلة (r)', unit: 'm', min: 0.02, max: 0.5, step: 0.01 },
-    { key: 'k', label: 'ثابت الفتل (k)', unit: 'N·m/rad', min: 0.01, max: 0.1, step: 0.001 },
+    { key: 'L', label: 'طول الساق (L)', unit: 'm', min: 0.5, max: 4, step: 0.01 },
+    { key: 'm', label: 'كتلة الطرف (m)', unit: 'kg', min: 0.25, max: 5, step: 0.25 },
+    { key: 'r', label: 'بعد الكتلة (r)', unit: 'm', min: 0.02, max: 2, step: 0.01 },
+    { key: 'k', label: 'ثابت الفتل الأساسي (k)', unit: 'N·m/rad', min: 0.01, max: 0.1, step: 0.001 },
+    { key: 'rWire', label: 'نصف قطر سلك الفتل (rₙ)', unit: 'm', min: 0.0004, max: 0.0024, step: 0.0001 },
+    { key: 'LWire', label: 'طول سلك الفتل (Lₙ)', unit: 'm', min: 0.4, max: 2, step: 0.05 },
     { key: 'thetaMax', label: 'زاوية البدء (θₘₐₓ)', unit: 'rad', min: 0, max: 1.2, step: 0.01 },
   ],
   simple: [
@@ -719,59 +727,65 @@ const modeTitles = {
   simple: 'النواس الثقلي البسيط',
   compound: 'النواس الثقلي المركب',
 };
+
+const sceneGuideData = {
+  shared: {
+    title: 'تفاعل عام مع المشهد',
+    controls: 'اسحب الخلفية بالفأرة أو إصبعك لتدوير المشهد، واسحب الجسم أو الساق لتغيير وضع البداية متى كان السحب متاحًا. قرّب بتقريب القرص أو عجلة الفأرة؛ استخدم + و- للتكبير والتصغير، وR لإعادة الملاءمة، وSpace للتشغيل والإيقاف. يوفر شريط عنوان المشهد أدوات المعاملات وملء الشاشة والوضع الواقعي وحالة الرموز.',
+    legend: [
+      ['legend-pendulum', 'الجسم والخيط أو الساق'],
+      ['legend-motion', 'اتجاه التأرجح أو الإزاحة'],
+      ['legend-shadow', 'ظل موضع الجسم على الأرض'],
+      ['legend-label', 'علامات وقياسات توضيحية'],
+    ],
+  },
+  spring: {
+    title: 'النواس المرن',
+    controls: 'يظهر زر «تمثيل فرينل» للإظهار والإخفاء، يليه زر التشغيل والإيقاف وزر سرعة الحركة المتدرج: 0.25× ثم 0.5× ثم 1× ثم 2×. عدّل كتلة الجسم والثابت والسعة والطور من لوحة المعاملات.',
+    legend: [
+      ['legend-pendulum', 'كتلة النابض واتجاه الإزاحة'],
+      ['legend-motion', 'امتداد الزنبرك والحركة التوافقية'],
+      ['legend-label', 'تمثيل فرينل والرموز والقيم عند ظهورها'],
+    ],
+  },
+  torsion: {
+    title: 'نواس الفتل',
+    controls: 'يظهر زر الدائرة المثلثية للإظهار والإخفاء، ثم زر إيقاف/استئناف دوران نواس الفتل وزر سرعته المتدرجة: 0.25× ثم 0.5× ثم 1×. عدّل كتلة الساق وطولها وكتلة الطرف وبعدها وثوابت الفتل وزاوية البدء من لوحة المعاملات.',
+    legend: [
+      ['legend-pendulum', 'سلك الفتل والساق والكتلة الطرفية'],
+      ['legend-motion', 'زاوية الدوران واتجاه الالتواء'],
+      ['legend-label', 'الدائرة المثلثية والرموز عند ظهورها'],
+    ],
+  },
+  simple: {
+    title: 'النواس الثقلي البسيط',
+    controls: 'افتح «حالات النواس» لاختيار حالة جاهزة، ثم عدّل طول الخيط والكتلة والتسارع الجاذبي وزاوية البدء من لوحة المعاملات. يمكنك سحب الجسم لتغيير وضع البداية.',
+    legend: [
+      ['legend-pendulum', 'نقطة التعليق والخيط والجسم'],
+      ['legend-motion', 'زاوية الإزاحة واتجاه التأرجح'],
+      ['legend-shadow', 'ظل الجسم على الأرض عند عرضه'],
+    ],
+  },
+  compound: {
+    title: 'النواس الثقلي المركب',
+    controls: 'افتح «حالات المركب» لاختيار ساق بلا كتلة إضافية أو بكرة أو بكتلتين. عدّل كتلة الساق وطولها وموقع المحور والكتل والأبعاد وزاوية البدء من لوحة المعاملات.',
+    legend: [
+      ['legend-pendulum', 'الساق ومحور التعليق والكتل الإضافية'],
+      ['legend-motion', 'زاوية الساق واتجاه الحركة المركبة'],
+      ['legend-label', 'مواقع المحور والرموز والقيم'],
+    ],
+  },
+  all: {
+    title: 'عرض النواسات الأربعة',
+    controls: 'يعرض هذا الوضع النواس المرن ونواس الفتل والنواس البسيط والمركب للمقارنة. أدوات التحكم الخاصة بكل نمط تظهر فقط عند اختيار ذلك النمط وحده؛ استخدم المعاملات لمتابعة قيم النماذج الأربعة.',
+    legend: [
+      ['legend-pendulum', 'الأجسام والسوالب والسيوف المثبتة بحسب كل نواس'],
+      ['legend-motion', 'الحركات المختلفة الموازية في المشهد'],
+      ['legend-label', 'أسماء النماذج ورموزها وقيمها'],
+    ],
+  },
+};
 const paidModes = new Set(['simple', 'compound']);
-const torsionMotionCases = [
-  {
-    id: 'bare-rod',
-    title: 'ساق بلا كتل نقطية',
-    mass: 0,
-    radius: 0,
-    phase: 'M = 0.30 kg · m = 0 kg',
-    state: 'IΔ = ML²/12',
-  },
-  {
-    id: 'masses-near-axis',
-    title: 'إضافة كتلتين قرب المحور',
-    mass: 0.1,
-    radius: 0.2,
-    phase: 'm = 0.10 kg لكل كتلة · r = 0.20 m',
-    state: 'IΔ = ML²/12 + 2mr²',
-  },
-  {
-    id: 'masses-far-from-axis',
-    title: 'إبعاد الكتلتين عن المحور',
-    mass: 0.1,
-    radius: 0.45,
-    phase: 'm = 0.10 kg لكل كتلة · r = 0.45 m',
-    state: 'IΔ = ML²/12 + 2mr²',
-  },
-];
-
-function torsionApparatusIllustration() {
-  return `<svg viewBox="0 0 160 112" aria-hidden="true" focusable="false">
-    <path d="M22 18h116M30 18v12m100-12v12M80 28v49" class="torsion-sketch-support"/>
-    <path d="M48 77h64" class="torsion-sketch-rod"/>
-    <circle cx="48" cy="77" r="7" class="torsion-sketch-mass"/>
-    <circle cx="112" cy="77" r="7" class="torsion-sketch-mass"/>
-    <circle cx="80" cy="77" r="5" class="torsion-sketch-axis"/>
-    <path d="M73 87a18 18 0 0 0 21 0" class="torsion-sketch-motion"/>
-    <path d="M91 84l4 3-5 2" class="torsion-sketch-motion"/>
-    <path d="M29 96h102" class="torsion-sketch-base"/>
-  </svg>`;
-}
-
-function torsionCaseIllustration(radius) {
-  const massOffset = radius > 0 ? 18 + radius / 0.5 * 32 : 0;
-  return `<svg viewBox="0 0 160 82" aria-hidden="true" focusable="false">
-    <path d="M80 10v24" class="torsion-sketch-support"/>
-    <path d="M30 43h100" class="torsion-sketch-rod"/>
-    <circle cx="80" cy="43" r="4" class="torsion-sketch-axis"/>
-    ${radius > 0 ? `<circle cx="${80 - massOffset}" cy="43" r="6" class="torsion-sketch-mass"/>
-    <circle cx="${80 + massOffset}" cy="43" r="6" class="torsion-sketch-mass"/>` : ''}
-    <path d="M30 62h100" class="torsion-sketch-equilibrium"/>
-  </svg>`;
-}
-
 const simpleMotionCases = [
   {
     id: 'small-angle',
@@ -1316,7 +1330,6 @@ function renderSymbolGuide(mode, visibleModes = Object.keys(symbolGuide)) {
           </div>
         </div>
       </header>
-      ${key === 'torsion' ? '<p class="symbol-card-condition">مرجع قوانين الفتل: دفتر البيان، PDF ص<bdi dir="ltr">28–31</bdi>؛ وورقة القوانين، PDF ص<bdi dir="ltr">2–3</bdi>.</p>' : ''}
       <div class="symbol-carousel" role="region" aria-label="بطاقات قوانين ${modeTitles[key]}" aria-roledescription="carousel">
         <div class="symbol-carousel-controls" role="group" aria-label="التنقل بين بطاقات قوانين ${modeTitles[key]}">
           <button type="button" data-carousel-step="-1" aria-label="البطاقة السابقة" disabled>
@@ -2202,6 +2215,12 @@ function formatNumber(value) {
   return Object.is(rounded, -0) ? '0' : String(rounded);
 }
 
+function formatTorsionMass(value) {
+  if (!Number.isFinite(value)) return '—';
+  const rounded = Math.round(value * 10) / 10;
+  return Object.is(rounded, -0) ? '0' : String(rounded);
+}
+
 function formatPhase(value) {
   const twelfths = Math.round(value / (Math.PI / 12));
   const divisor = (left, right) => right ? divisor(right, left % right) : left;
@@ -2430,10 +2449,10 @@ export function createUI(pendulums, actions, preferences = null) {
                 ${iconSvg('panelExpand')}
                 <span>المعاملات</span>
               </button>
-              <button class="scene-header-action" id="scene-focus-toggle" type="button"
-                aria-pressed="false" title="وضع التركيز" aria-label="تفعيل وضع التركيز">
-                ${iconSvg('focus')}
-                <span>تركيز</span>
+              <button class="scene-header-action" id="scene-help-toggle" type="button"
+                aria-expanded="false" aria-controls="scene-help-panel" title="دليل المشهد" aria-label="دليل المشهد">
+                ${iconSvg('help')}
+                <span>دليل المشهد</span>
               </button>
               <button class="scene-header-action" id="scene-fullscreen-toggle" type="button"
                 aria-pressed="false" title="ملء الشاشة" aria-label="ملء الشاشة">
@@ -2455,33 +2474,59 @@ export function createUI(pendulums, actions, preferences = null) {
           <div class="scene-stage">
             <div class="scene-visual">
               <div id="scene-wrap" aria-label="المشهد الفيزيائي ثلاثي الأبعاد"></div>
-              <button class="scene-help-toggle" id="scene-help-toggle" type="button"
-                aria-expanded="false" aria-controls="scene-help-panel">
-                ${iconSvg('help')}
-                <span>دليل المشهد</span>
-              </button>
+              <div class="global-speed-control" id="global-speed-control" role="group" aria-label="سرعة الحركة">
+                ${iconSvg('speedometer')}
+                <div class="global-speed-options" dir="ltr">
+                  <button type="button" data-speed="0.25" aria-pressed="false" aria-label="سرعة الحركة 0.25x">0.25×</button>
+                  <button type="button" data-speed="0.5" aria-pressed="false" aria-label="سرعة الحركة 0.5x">0.5×</button>
+                  <button type="button" data-speed="1" class="active" aria-pressed="true" aria-label="سرعة الحركة 1x">1×</button>
+                  <button type="button" data-speed="2" aria-pressed="false" aria-label="سرعة الحركة 2x">2×</button>
+                </div>
+              </div>
+              <div class="torsion-controls-stack" id="torsion-controls-stack" hidden>
+                <button class="torsion-circle-toggle" id="toggle-torsion-circle" type="button"
+                  aria-pressed="false" title="إظهار الدائرة المثلثية" aria-label="إظهار الدائرة المثلثية">
+                  ${iconSvg('orbit')}
+                  <span>الدائرة المثلثية</span>
+                </button>
+                <div class="torsion-motion-controls" id="torsion-motion-controls" role="group" aria-label="التحكم بدوران نواس الفتل">
+                  <button class="torsion-motion-control" id="toggle-torsion-rotation" type="button"
+                    aria-pressed="true" title="إيقاف دوران نواس الفتل" aria-label="إيقاف دوران نواس الفتل">${iconSvg('pause')}</button>
+                  <button class="torsion-motion-control torsion-speed-control" id="cycle-torsion-rotation-speed" type="button"
+                    title="سرعة دوران نواس الفتل ×1؛ انقر للتغيير" aria-label="سرعة دوران نواس الفتل ×1؛ انقر للتغيير">
+                    ${iconSvg('speedometer')}
+                    <span class="torsion-speed-value">×1</span>
+                  </button>
+                </div>
+              </div>
+              <div class="torsion-controls-stack spring-controls-stack" id="spring-controls-stack" hidden>
+                <button class="torsion-circle-toggle spring-fresnel-toggle" id="toggle-spring-fresnel" type="button"
+                  aria-pressed="true" title="إخفاء تمثيل فرينل" aria-label="إخفاء تمثيل فرينل">
+                  ${iconSvg('orbit')}
+                  <span>تمثيل فرينل</span>
+                </button>
+                <div class="torsion-motion-controls" id="spring-motion-controls" role="group" aria-label="التحكم بحركة نواس المرن">
+                  <button class="torsion-motion-control" id="toggle-spring-playback" type="button"
+                    aria-pressed="true" title="إيقاف مؤقت" aria-label="إيقاف مؤقت">${iconSvg('pause')}</button>
+                  <button class="torsion-motion-control torsion-speed-control" id="cycle-spring-speed" type="button"
+                    title="سرعة الحركة ×1؛ انقر للتغيير" aria-label="سرعة الحركة ×1؛ انقر للتغيير">
+                    ${iconSvg('speedometer')}
+                    <span class="torsion-speed-value spring-speed-value">×1</span>
+                  </button>
+                </div>
+              </div>
               <aside class="scene-help-panel" id="scene-help-panel" aria-label="دليل المشهد" hidden>
                 <header>
-                  <strong>كيف تتفاعل مع المشهد؟</strong>
+                  <strong id="scene-guide-heading">دليل المشهد</strong>
                   <button class="scene-help-close" id="scene-help-close" type="button" aria-label="إغلاق دليل المشهد">${iconSvg('close')}</button>
                 </header>
-                <p>اسحب الخلفية بإصبعك أو بالفأرة لتدوير المشهد، واسحب الكتلة أو الساق لتغيير وضع البداية. قرّب بإيماءة القرص أو عجلة الفأرة. اضغط + أو - للتكبير والتصغير، وR لإعادة الملاءمة. أثناء التجوّل استخدم WASD أو مفاتيح الاتجاه، واضغط Escape للخروج.</p>
-                <ul>
-                  <li><span class="legend-swatch legend-pendulum"></span>النواس: الجسم والخيط أو الساق</li>
-                  <li><span class="legend-swatch legend-motion"></span>الحركة: اتجاه التأرجح أو الإزاحة</li>
-                  <li><span class="legend-swatch legend-shadow"></span>الظل: موضع إسقاط الجسم على الأرض</li>
-                  <li><span class="legend-swatch legend-label"></span>العلامات: أسماء وعناصر توضيحية قابلة للإظهار</li>
-                </ul>
+                <p id="scene-guide-controls"></p>
+                <ul id="scene-guide-legend" aria-label="مفتاح المشهد"></ul>
                 <button class="onboarding-reopen" id="onboarding-open" type="button">إعادة عرض دليل البداية</button>
               </aside>
               <p class="scene-drag-hint" id="scene-drag-hint" role="status">
                 اسحب الخلفية لتدوير المشهد؛ اسحب الكتلة أو الساق لتغيير وضع البداية ثم أفلت.
               </p>
-              <button class="torsion-cases-toggle" id="torsion-cases-toggle" type="button"
-                aria-expanded="false" aria-controls="torsion-cases-menu" aria-label="عرض حالات نواس الفتل" hidden>
-                ${iconSvg('menu')}
-                <span>حالات الفتل</span>
-              </button>
               <button class="simple-cases-toggle" id="simple-cases-toggle" type="button"
                 aria-expanded="false" aria-controls="simple-cases-menu" aria-label="عرض حالات النواس البسيط" hidden>
                 ${iconSvg('menu')}
@@ -2519,118 +2564,7 @@ export function createUI(pendulums, actions, preferences = null) {
                 </div>
               </section>
               <output class="simple-case-status" id="simple-case-status" aria-live="polite" hidden></output>
-              <section class="torsion-cases-menu" id="torsion-cases-menu" aria-label="حالات نواس الفتل" hidden>
-                <h4>حالات تغيير الكتل</h4>
-                <div class="torsion-reference">
-                  <div class="torsion-reference-illustration">${torsionApparatusIllustration()}</div>
-                  <div>
-                    <strong>تأثير الكتل في نواس الفتل</strong>
-                    <p>اختر ساقًا بلا كتل نقطية أو أضف كتلتين متماثلتين، ثم غيّر بعدهما عن المحور Δ لملاحظة أثر عزم العطالة في الدور.</p>
-                    <small>زاوية البدء تُضبط بصورة مستقلة عن هذه الحالات.</small>
-                  </div>
-                </div>
-                <div class="torsion-case-list">
-                  ${torsionMotionCases.map(({ id, title, phase, radius, state: caseState }) => `
-                    <button class="torsion-case-option" type="button" data-torsion-case="${id}" aria-pressed="false">
-                      <span class="torsion-case-illustration">${torsionCaseIllustration(radius)}</span>
-                      <span class="torsion-case-copy">
-                        <span>${title}</span>
-                        <small dir="ltr">${phase}</small>
-                        <small dir="ltr">${caseState}</small>
-                      </span>
-                    </button>
-                  `).join('')}
-                </div>
-              </section>
-              <output class="torsion-case-status" id="torsion-case-status" aria-live="polite" hidden></output>
-              <button class="scene-controls-toggle" id="scene-controls-toggle" type="button"
-                aria-expanded="false" aria-controls="scene-controls-panel" aria-label="فتح أدوات المشهد">
-                ${iconSvg('sliders')}
-                <span>أدوات المشهد</span>
-              </button>
-              <aside class="scene-controls-panel" id="scene-controls-panel" role="dialog" aria-label="لوحة تحكم المشهد" hidden>
-                <header class="scene-controls-header">
-                  <strong>أدوات المشهد</strong>
-                  <button class="scene-controls-close" id="scene-controls-close" type="button" title="إغلاق" aria-label="إغلاق لوحة التحكم">${iconSvg('close')}</button>
-                </header>
-                <div class="motion-control-dock" id="motion-control-dock" aria-label="تحكم الحركة والزمن">
-                  <section class="tool-section" aria-label="التحكم بالحركة">
-                    <h4>الحركة</h4>
-                    <div class="transport-controls" role="toolbar" aria-label="التحكم بالحركة">
-                      <button class="icon-tool" id="step-back" type="button" title="خطوة للخلف" aria-label="خطوة للخلف">${iconSvg('stepBack')}</button>
-                      <button class="icon-tool play-tool" id="toggle-play" type="button" title="إيقاف مؤقت" aria-label="إيقاف مؤقت" aria-pressed="true">${iconSvg('pause')}</button>
-                      <button class="icon-tool" id="step-forward" type="button" title="خطوة للأمام" aria-label="خطوة للأمام">${iconSvg('stepForward')}</button>
-                      <button class="icon-tool" id="reset-motion" type="button" title="إعادة الحركة إلى البداية" aria-label="إعادة الحركة إلى البداية">${iconSvg('reset')}</button>
-                    </div>
-                  </section>
-                  <section class="tool-section">
-                    <h4>سرعة التشغيل</h4>
-                    <div class="speed-control" role="group" aria-label="سرعة تشغيل المحاكاة">
-                      <button type="button" data-speed="0.25" aria-pressed="false">0.25x</button>
-                      <button type="button" data-speed="0.5" aria-pressed="false">0.5x</button>
-                      <button type="button" data-speed="1" class="active" aria-pressed="true">1x</button>
-                      <button type="button" data-speed="2" aria-pressed="false">2x</button>
-                    </div>
-                  </section>
-                  <section class="tool-section">
-                    <h4>أدوات العرض</h4>
-                    <div class="scene-tools">
-                      <button class="icon-tool" id="zoom-out" type="button" title="تصغير" aria-label="تصغير">${iconSvg('zoomOut')}</button>
-                      <button class="icon-tool" id="zoom-in" type="button" title="تكبير" aria-label="تكبير">${iconSvg('zoomIn')}</button>
-                      <button class="icon-tool" id="front-view" type="button" title="ملاءمة المشهد" aria-label="ملاءمة المشهد">${iconSvg('fit')}</button>
-                      <button class="icon-tool" id="toggle-forces" type="button" title="إخفاء القوى" aria-label="إخفاء القوى" aria-pressed="true">${iconSvg('force')}</button>
-                      <button class="icon-tool" id="toggle-energy" type="button" title="إخفاء الطاقة" aria-label="إخفاء الطاقة" aria-pressed="true">${iconSvg('energy')}</button>
-                      <button class="icon-tool" id="toggle-fresnel" type="button" title="إخفاء تمثيل فرينل" aria-label="إخفاء تمثيل فرينل" aria-pressed="true">${iconSvg('fresnel')}</button>
-                      <button class="icon-tool" id="toggle-audio" type="button" title="تشغيل الصوت الهادئ" aria-label="تشغيل الصوت الهادئ" aria-pressed="false">${iconSvg('volume')}</button>
-                    </div>
-                    <output class="scene-tool-name" id="scene-tool-name" aria-live="polite">مرر فوق الأداة لعرض اسمها</output>
-                  </section>
-                  <section class="tool-section camera-tools" aria-label="الكاميرا والعلامات">
-                    <h4>الكاميرا والعلامات</h4>
-                    <div class="scene-camera-presets" role="group" aria-label="زوايا الكاميرا">
-                      <button class="camera-preset" type="button" data-camera-preset="front">${iconSvg('front')}<span>أمامي</span></button>
-                      <button class="camera-preset" type="button" data-camera-preset="side">${iconSvg('side')}<span>جانبي</span></button>
-                      <button class="camera-preset" type="button" data-camera-preset="top">${iconSvg('top')}<span>علوي</span></button>
-                    </div>
-                    <div class="scene-camera-toggles">
-                      <button class="scene-mode-toggle" id="scene-walk-toggle" type="button" aria-pressed="false">
-                        ${iconSvg('walk')}<span>بدء التجوّل</span>
-                      </button>
-                      <button class="scene-mode-toggle" id="scene-labels-toggle" type="button" aria-pressed="true">
-                        ${iconSvg('eye')}<span>إخفاء العلامات</span>
-                      </button>
-                    </div>
-                    <label class="scene-quality-control" for="scene-quality">
-                      <span>جودة الرسم</span>
-                      <select id="scene-quality" aria-label="جودة الرسم">
-                        <option value="auto">تلقائية</option>
-                        <option value="high">عالية</option>
-                        <option value="medium">متوسطة</option>
-                        <option value="low">منخفضة</option>
-                      </select>
-                    </label>
-                  </section>
-                  <div class="time-axis" id="spring-time-axis">
-                    <div class="time-axis-head">
-                      <span>المؤشر الزمني</span>
-                      <div class="timeline-readouts" dir="ltr">
-                        <output id="timeline-time-readout">t = 0.00 s</output>
-                        <output id="timeline-ratio-readout">t/T = 0.00</output>
-                      </div>
-                    </div>
-                    <input id="spring-timeline" type="range" min="0" max="2" step="0.001" value="0" aria-label="شريط الزمن" dir="ltr">
-                    <div class="time-ticks" aria-hidden="true" dir="ltr">
-                      <span style="left:0%">0</span>
-                      <span style="left:12.5%">T/4</span>
-                      <span style="left:25%">T/2</span>
-                      <span style="left:37.5%">3T/4</span>
-                      <span style="left:50%">T</span>
-                      <span style="left:75%">3T/2</span>
-                      <span style="left:100%">2T</span>
-                    </div>
-                  </div>
-                </div>
-              </aside>
+
             </div>
           </div>
         </section>
@@ -2653,7 +2587,7 @@ export function createUI(pendulums, actions, preferences = null) {
       </div>
       <div class="below-stage-blocks" id="below-stage-blocks">
         <section class="reorderable-block" data-order-id="scene-key">
-          <button class="drag-handle" type="button" draggable="true" aria-label="سحب دليل الرموز لإعادة ترتيبه" title="اسحب لإعادة الترتيب">${iconSvg('drag')}</button>
+          <button class="drag-handle" type="button" aria-label="سحب دليل الرموز لإعادة ترتيبه" title="اسحب لإعادة الترتيب">${iconSvg('drag')}</button>
           <details class="scene-key" id="scene-key" aria-label="دليل الرموز والقوانين">
             <summary class="scene-key-title">
               <span class="scene-key-label">دليل رموز المشهد: المعاني والوحدات والقوانين</span>
@@ -2663,7 +2597,6 @@ export function createUI(pendulums, actions, preferences = null) {
           </details>
         </section>
         <section class="reorderable-block" data-order-id="law-dock">
-          <button class="drag-handle" type="button" draggable="true" aria-label="سحب القوانين لإعادة ترتيبها" title="اسحب لإعادة الترتيب">${iconSvg('drag')}</button>
           <div class="law-dock" id="law-dock" aria-label="القوانين والحسابات أسفل المشهد"></div>
         </section>
         <section class="panel spring-qa-panel reorderable-block" data-order-id="qa-theory" id="spring-qa-theory-panel" aria-label="الأسئلة النظرية" hidden>
@@ -3017,7 +2950,7 @@ export function createUI(pendulums, actions, preferences = null) {
     const groupDragHandle = document.createElement('button');
     groupDragHandle.className = 'drag-handle group-drag-handle';
     groupDragHandle.type = 'button';
-    groupDragHandle.draggable = true;
+    groupDragHandle.draggable = false;
     groupDragHandle.setAttribute('aria-label', `سحب مجموعة ${title} لإعادة ترتيبها`);
     groupDragHandle.title = 'اسحب لإعادة الترتيب';
     groupDragHandle.innerHTML = iconSvg('drag');
@@ -3080,13 +3013,6 @@ export function createUI(pendulums, actions, preferences = null) {
           questionHeader.append(questionHeading);
         }
         item.append(questionHeader);
-
-        if (sourceTitle) {
-          const sourceHeading = document.createElement('p');
-          sourceHeading.className = 'spring-qa-problem-source-title';
-          sourceHeading.textContent = sourceTitle;
-          item.append(sourceHeading);
-        }
 
         if (title) {
           const statementBlock = document.createElement('section');
@@ -3228,12 +3154,6 @@ export function createUI(pendulums, actions, preferences = null) {
 
         if (questionLatex) {
           appendMath(item, questionLatex, 'spring-qa-question-math');
-        }
-        if (sources && !hideSources) {
-          const source = document.createElement('small');
-          source.className = 'spring-qa-source';
-          source.textContent = `المصدر: ${sources}`;
-          item.append(source);
         }
         const disclosure = document.createElement('div');
         disclosure.className = 'spring-qa-disclosure';
@@ -3509,7 +3429,7 @@ export function createUI(pendulums, actions, preferences = null) {
     const groupDragHandle = document.createElement('button');
     groupDragHandle.className = 'drag-handle group-drag-handle';
     groupDragHandle.type = 'button';
-    groupDragHandle.draggable = true;
+    groupDragHandle.draggable = false;
     groupDragHandle.setAttribute('aria-label', `سحب مجموعة ${title} لإعادة ترتيبها`);
     groupDragHandle.title = 'اسحب لإعادة الترتيب';
     groupDragHandle.innerHTML = iconSvg('drag');
@@ -3713,35 +3633,39 @@ export function createUI(pendulums, actions, preferences = null) {
       const currentOrder = [...container.children]
         .map((item) => item.dataset.orderId)
         .filter(Boolean);
-      const restoredOrder = savedOrder.filter((id) => currentOrder.includes(id));
-      currentOrder.filter((id) => !restoredOrder.includes(id)).forEach((id) => {
-        const currentIndex = currentOrder.indexOf(id);
-        const precedingId = currentOrder.slice(0, currentIndex).reverse()
-          .find((candidate) => restoredOrder.includes(candidate));
-        const insertionIndex = precedingId ? restoredOrder.indexOf(precedingId) + 1 : 0;
-        restoredOrder.splice(insertionIndex, 0, id);
-      });
-      restoredOrder.forEach((id) => {
+      const savedIds = new Set(savedOrder);
+      const restoredOrder = savedOrder.filter((id, index) => (
+        currentOrder.includes(id) && savedOrder.indexOf(id) === index
+      ));
+      let restoredIndex = 0;
+      const mergedOrder = currentOrder.map((id) => (
+        savedIds.has(id) ? restoredOrder[restoredIndex++] : id
+      ));
+      mergedOrder.forEach((id) => {
         const block = [...container.children].find((item) => item.dataset.orderId === id);
         if (block) container.append(block);
       });
     }
 
-    let dragged = null;
+    let activeDrag = null;
     container.querySelectorAll('.drag-handle').forEach((handle) => {
-      handle.addEventListener('dragstart', (event) => {
-        dragged = handle.closest('.reorderable-block[data-order-id]')
-          || handle.closest('[data-order-id]');
-        if (!dragged) return;
-        dragged.classList.add('is-dragging');
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', dragged.dataset.orderId);
+      handle.addEventListener('pointerdown', (event) => {
+        const block = handle.closest('.reorderable-block[data-order-id]');
+        if (!block || block.parentElement !== container || event.button !== 0 || activeDrag) return;
+        event.preventDefault();
+        event.stopPropagation();
+        activeDrag = { block, handle, pointerId: event.pointerId };
+        block.classList.add('is-dragging');
+        handle.classList.add('is-pointer-dragging');
+        try {
+          handle.setPointerCapture(event.pointerId);
+        } catch {
+          // Window-level listeners still handle the drag if pointer capture is unavailable.
+        }
       });
-      handle.addEventListener('dragend', () => {
-        if (dragged) dragged.classList.remove('is-dragging');
-        dragged = null;
-        container.querySelectorAll('.drag-over').forEach((item) => item.classList.remove('drag-over'));
-        saveOrder();
+      handle.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
       });
       handle.addEventListener('keydown', (event) => {
         if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
@@ -3765,22 +3689,40 @@ export function createUI(pendulums, actions, preferences = null) {
       localStorage.setItem(storageKey, JSON.stringify(order));
     }
 
-    container.addEventListener('dragover', (event) => {
-      if (!dragged) return;
+    function handlePointerMove(event) {
+      if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
       event.preventDefault();
-      const target = event.target.closest('.reorderable-block[data-order-id]')
-        || event.target.closest('[data-order-id]');
-      if (!target || target === dragged || target.parentElement !== container) return;
-      container.querySelectorAll('.drag-over').forEach((item) => item.classList.remove('drag-over'));
-      target.classList.add('drag-over');
-      const rect = target.getBoundingClientRect();
-      const insertAfter = event.clientY > rect.top + rect.height / 2;
-      container.insertBefore(dragged, insertAfter ? target.nextElementSibling : target);
-    });
-    container.addEventListener('drop', (event) => {
-      event.preventDefault();
+      const { block } = activeDrag;
+      const targets = [...container.children].filter((item) => (
+        item !== block && item.dataset.orderId && item.getClientRects().length
+      ));
+      const nextTarget = targets.find((item) => {
+        const rect = item.getBoundingClientRect();
+        return event.clientY < rect.top + rect.height / 2;
+      });
+      const insertionPoint = nextTarget || targets.at(-1)?.nextElementSibling || null;
+      if (insertionPoint !== block && block.nextElementSibling !== insertionPoint) {
+        container.insertBefore(block, insertionPoint);
+      }
+    }
+
+    function finishPointerDrag(event) {
+      if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+      const { block, handle } = activeDrag;
+      block.classList.remove('is-dragging');
+      handle.classList.remove('is-pointer-dragging');
+      try {
+        if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+      } catch {
+        // The pointer may already have been released by the browser.
+      }
+      activeDrag = null;
       saveOrder();
-    });
+    }
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: false });
+    window.addEventListener('pointerup', finishPointerDrag);
+    window.addEventListener('pointercancel', finishPointerDrag);
   }
 
   setupReorderableContainer(app.querySelector('#below-stage-blocks'), 'pendulum-below-stage-order');
@@ -3818,7 +3760,10 @@ export function createUI(pendulums, actions, preferences = null) {
     appearance,
     play: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     playbackSpeed: playbackSpeeds.includes(preferences?.playbackSpeed) ? preferences.playbackSpeed : 1,
+    torsionRotationPaused: false,
+    torsionRotationSpeed: 1,
     showForces: true,
+    showTorsionCircle: false,
     showEnergy: true,
     showFresnel: true,
     audioEnabled: false,
@@ -3899,11 +3844,18 @@ export function createUI(pendulums, actions, preferences = null) {
     preferencesSaveTimeout = window.setTimeout(savePreferencesNow, 180);
   };
   window.addEventListener('pagehide', savePreferencesNow);
-  const torsionCasesToggle = app.querySelector('#torsion-cases-toggle');
+  const torsionControlsStack = app.querySelector('#torsion-controls-stack');
+  const springControlsStack = app.querySelector('#spring-controls-stack');
+  const springFresnelToggle = app.querySelector('#toggle-spring-fresnel');
+  const springPlaybackToggle = app.querySelector('#toggle-spring-playback');
+  const springSpeedToggle = app.querySelector('#cycle-spring-speed');
+  const springSpeedValue = app.querySelector('.spring-speed-value');
+  const globalSpeedControl = app.querySelector('#global-speed-control');
+  const torsionCircleToggle = app.querySelector('#toggle-torsion-circle');
+  const torsionRotationToggle = app.querySelector('#toggle-torsion-rotation');
+  const torsionSpeedToggle = app.querySelector('#cycle-torsion-rotation-speed');
+  const torsionSpeedValue = app.querySelector('#cycle-torsion-rotation-speed .torsion-speed-value');
   const sceneDragHint = app.querySelector('#scene-drag-hint');
-  const torsionCasesMenu = app.querySelector('#torsion-cases-menu');
-  const torsionCaseStatus = app.querySelector('#torsion-case-status');
-  let selectedTorsionCase = null;
   const simpleCasesToggle = app.querySelector('#simple-cases-toggle');
   const simpleCasesMenu = app.querySelector('#simple-cases-menu');
   const simpleCaseStatus = app.querySelector('#simple-case-status');
@@ -4126,15 +4078,48 @@ export function createUI(pendulums, actions, preferences = null) {
 
   function syncPlaybackButton() {
     const button = app.querySelector('#toggle-play');
+    if (!button) return;
     button.innerHTML = iconSvg(state.play ? 'pause' : 'play');
     button.title = state.play ? 'إيقاف مؤقت' : 'تشغيل الحركة';
     button.setAttribute('aria-label', button.title);
     button.setAttribute('aria-pressed', String(state.play));
+
+    if (springPlaybackToggle) {
+      springPlaybackToggle.innerHTML = iconSvg(state.play ? 'pause' : 'play');
+      springPlaybackToggle.title = state.play ? 'إيقاف مؤقت' : 'تشغيل الحركة';
+      springPlaybackToggle.setAttribute('aria-label', springPlaybackToggle.title);
+      springPlaybackToggle.setAttribute('aria-pressed', String(state.play));
+    }
   }
 
-  function setTorsionCasesMenuOpen(open) {
-    torsionCasesMenu.hidden = !open;
-    torsionCasesToggle.setAttribute('aria-expanded', String(open));
+  function syncSpringControls() {
+    if (springFresnelToggle) {
+      const fresnelLabel = state.showFresnel ? 'إخفاء تمثيل فرينل' : 'إظهار تمثيل فرينل';
+      springFresnelToggle.setAttribute('aria-pressed', String(state.showFresnel));
+      springFresnelToggle.title = fresnelLabel;
+      springFresnelToggle.setAttribute('aria-label', fresnelLabel);
+      springFresnelToggle.classList.toggle('is-off', !state.showFresnel);
+    }
+    if (springSpeedValue) springSpeedValue.textContent = `×${state.playbackSpeed}`;
+    if (springSpeedToggle) {
+      const speedLabel = `سرعة الحركة ×${state.playbackSpeed}؛ انقر للتغيير`;
+      springSpeedToggle.title = speedLabel;
+      springSpeedToggle.setAttribute('aria-label', speedLabel);
+    }
+  }
+
+  function syncTorsionRotationControls() {
+    const isPlaying = isAnimationPlaying(state);
+    const playbackLabel = isPlaying ? 'إيقاف دوران نواس الفتل' : 'استئناف دوران نواس الفتل';
+    torsionRotationToggle.innerHTML = iconSvg(isPlaying ? 'pause' : 'play');
+    torsionRotationToggle.title = playbackLabel;
+    torsionRotationToggle.setAttribute('aria-label', playbackLabel);
+    torsionRotationToggle.setAttribute('aria-pressed', String(isPlaying));
+
+    const speedLabel = `سرعة دوران نواس الفتل ×${state.torsionRotationSpeed}؛ انقر للتغيير`;
+    torsionSpeedValue.textContent = `×${state.torsionRotationSpeed}`;
+    torsionSpeedToggle.title = speedLabel;
+    torsionSpeedToggle.setAttribute('aria-label', speedLabel);
   }
 
   function setSimpleCasesMenuOpen(open) {
@@ -4165,45 +4150,6 @@ export function createUI(pendulums, actions, preferences = null) {
     });
   }
 
-  function clearTorsionCaseSelection() {
-    selectedTorsionCase = null;
-    torsionCaseStatus.hidden = true;
-    torsionCaseStatus.textContent = '';
-    torsionCasesMenu.querySelectorAll('[data-torsion-case]').forEach((button) => {
-      button.setAttribute('aria-pressed', 'false');
-    });
-  }
-
-  torsionCasesToggle.addEventListener('click', () => {
-    setTorsionCasesMenuOpen(torsionCasesMenu.hidden);
-  });
-  torsionCasesMenu.querySelectorAll('[data-torsion-case]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const selectedCase = torsionMotionCases.find(({ id }) => id === button.dataset.torsionCase);
-      if (!selectedCase) throw new Error(`Unknown torsion motion case: ${button.dataset.torsionCase}`);
-      const torsion = pendulums.torsion;
-      torsion.params.M = 0.3;
-      torsion.params.m = selectedCase.mass;
-      torsion.params.r = selectedCase.radius || 0.2;
-      torsion.reset();
-      state.play = false;
-      syncPlaybackButton();
-      syncControls();
-      selectedTorsionCase = selectedCase.id;
-      torsionCasesMenu.querySelectorAll('[data-torsion-case]').forEach((option) => {
-        option.setAttribute('aria-pressed', String(option === button));
-      });
-      torsionCaseStatus.textContent = `${selectedCase.title} — ${selectedCase.phase} — ${selectedCase.state}`;
-      torsionCaseStatus.hidden = false;
-      setTorsionCasesMenuOpen(false);
-      refreshValues();
-    });
-  });
-  app.addEventListener('click', (event) => {
-    if (!torsionCasesMenu.contains(event.target) && !torsionCasesToggle.contains(event.target)) {
-      setTorsionCasesMenuOpen(false);
-    }
-  });
   simpleCasesToggle.addEventListener('click', () => {
     const open = simpleCasesMenu.hidden;
     setSimpleCasesMenuOpen(open);
@@ -4320,7 +4266,9 @@ export function createUI(pendulums, actions, preferences = null) {
     const input = document.createElement('input');
     input.type = 'range';
     input.min = String(definition.min);
-    input.max = String(definition.max);
+    input.max = String(mode === 'torsion' && definition.key === 'r'
+      ? Math.max(definition.min, pendulum.params.L / 2)
+      : definition.max);
     input.step = String(definition.step);
     input.value = String(pendulum.params[definition.key]);
     input.setAttribute('aria-label', `${definition.label} (${definition.unit})`);
@@ -4342,16 +4290,20 @@ export function createUI(pendulums, actions, preferences = null) {
         const maximumRadius = Number((pendulum.params.L / 2).toFixed(2));
         radiusControl.input.max = String(maximumRadius);
         radiusDefinition.max = Math.max(radiusDefinition.min, maximumRadius);
+        pendulum.params.masses?.forEach((mass) => {
+          mass.r = Math.min(mass.r, maximumRadius);
+        });
         if (pendulum.params.r > maximumRadius) {
           pendulum.params.r = maximumRadius;
           radiusControl.input.value = String(maximumRadius);
           radiusControl.output.textContent = `${formatNumber(maximumRadius)} ${radiusDefinition.unit}`;
         }
       }
-      output.textContent = formatValue(pendulum.params[definition.key]);
+      output.textContent = mode === 'torsion' && ['M', 'm'].includes(definition.key)
+        ? `${formatTorsionMass(pendulum.params[definition.key])} ${definition.unit}`
+        : formatValue(pendulum.params[definition.key]);
       pendulum.reset();
       if (mode === 'compound' && ['l', 'f'].includes(definition.key)) syncCompoundMassPositionControls();
-      if (mode === 'torsion') clearTorsionCaseSelection();
       if (mode === 'simple' && definition.key === 'thetaMax') clearSimpleCaseSelection();
       if (mode === 'compound') clearCompoundCaseSelection();
       if (mode === 'spring') {
@@ -4479,31 +4431,54 @@ export function createUI(pendulums, actions, preferences = null) {
   });
   syncCompoundMassPositionControls();
 
+  const torsionSelectedEditor = document.createElement('section');
+  torsionSelectedEditor.id = 'torsion-selected-mass-editor';
+  torsionSelectedEditor.className = 'torsion-selected-mass-editor';
+  torsionSelectedEditor.hidden = true;
+  torsionSelectedEditor.innerHTML = `
+    <div class="torsion-selected-mass-head">
+      <strong data-torsion-mass-name>m1</strong>
+      <span>تعديل الكتلة المختارة</span>
+    </div>
+    <label>
+      <span>الوزن (kg)</span>
+      <input data-torsion-mass-weight type="range" min="0.01" max="0.5" step="0.01" value="0.10">
+    </label>
+    <label>
+      <span>الموقع على الساق</span>
+      <input data-torsion-mass-radius type="range" min="0.02" max="0.5" step="0.01" value="0.35">
+    </label>
+    <output data-torsion-mass-distance>0.350 m</output>
+  `;
+
+  const torsionWeightInput = torsionSelectedEditor.querySelector('[data-torsion-mass-weight]');
+  const torsionRadiusInput = torsionSelectedEditor.querySelector('[data-torsion-mass-radius]');
+  const torsionDistanceOutput = torsionSelectedEditor.querySelector('[data-torsion-mass-distance]');
+  torsionWeightInput.addEventListener('input', () => {
+    const selectedId = pendulums.torsion.group.userData.selectedTorsionMassId;
+    const mass = pendulums.torsion.params.masses.find((item) => item.id === selectedId);
+    if (!mass) return;
+    mass.m = Math.round(Number(torsionWeightInput.value) * 10) / 10;
+    pendulums.torsion.reset();
+    actions.refresh();
+  });
+  torsionRadiusInput.addEventListener('input', () => {
+    const selectedId = pendulums.torsion.group.userData.selectedTorsionMassId;
+    const mass = pendulums.torsion.params.masses.find((item) => item.id === selectedId);
+    if (!mass) return;
+    const maximumRadius = pendulums.torsion.params.L / 2;
+    mass.r = Math.min(maximumRadius, Math.max(0, Number(torsionRadiusInput.value)));
+    torsionDistanceOutput.textContent = `${mass.r.toFixed(3)} m عن المنتصف`;
+    pendulums.torsion.reset();
+    actions.refresh();
+  });
+
   function isEnergyRow(label) {
     return /^(E|Eₖ|Eₚ)$/.test(label);
   }
 
-  function refreshSpringTimeline() {
-    const axis = app.querySelector('#spring-time-axis');
-    const timeline = app.querySelector('#spring-timeline');
-    const timeReadout = app.querySelector('#timeline-time-readout');
-    const ratioReadout = app.querySelector('#timeline-ratio-readout');
-    if (!axis || !timeline || !timeReadout || !ratioReadout) return;
-    axis.hidden = state.activeMode !== 'spring';
-    if (state.activeMode !== 'spring') return;
-    const values = spring.stats();
-    const maxTime = 2 * values.T0;
-    if (document.activeElement !== timeline) timeline.max = String(maxTime);
-    timeline.value = String(Math.min(spring.time, maxTime));
-    timeline.style.setProperty('--timeline-progress', `${Math.min(100, spring.time / maxTime * 100)}%`);
-    const ratio = values.T0 > 0 ? spring.time / values.T0 : 0;
-    timeReadout.textContent = `t = ${spring.time.toFixed(2)} s`;
-    ratioReadout.textContent = `t/T = ${ratio.toFixed(2)}`;
-  }
-
   function refreshValues() {
     refreshSpringInitial();
-    refreshSpringTimeline();
     const visibleModes = visibleModesFor(state.activeMode);
     refreshSceneSymbols(visibleModes);
     if (state.activeMode === 'torsion') sceneSymbolList._torsionTool?.refresh();
@@ -4528,6 +4503,25 @@ export function createUI(pendulums, actions, preferences = null) {
   }
 
   function syncControls() {
+    const selectedId = pendulums.torsion?.group?.userData?.selectedTorsionMassId;
+    const selectedMass = pendulums.torsion?.params?.masses?.find((mass) => mass.id === selectedId);
+    const existingEditor = app.querySelector('#torsion-selected-mass-editor');
+    if (existingEditor) {
+      existingEditor.hidden = !selectedMass;
+      if (selectedMass) {
+        const massInput = existingEditor.querySelector('[data-torsion-mass-weight]');
+        const radiusInput = existingEditor.querySelector('[data-torsion-mass-radius]');
+        const distanceOutput = existingEditor.querySelector('[data-torsion-mass-distance]');
+        if (massInput) massInput.value = String(selectedMass.m);
+        if (radiusInput) {
+          radiusInput.max = String(pendulums.torsion.params.L / 2);
+          radiusInput.value = String(selectedMass.r);
+        }
+        if (distanceOutput) distanceOutput.textContent = `${selectedMass.r.toFixed(3)} m`;
+        existingEditor.querySelector('[data-torsion-mass-name]').textContent = selectedMass.id;
+      }
+    }
+
     controls.forEach(({ mode, key, input, output }) => {
       const definition = controlDefinitions[mode].find((item) => item.key === key);
       const pendulum = pendulums[mode];
@@ -4536,7 +4530,7 @@ export function createUI(pendulums, actions, preferences = null) {
         ? formatPhase(pendulum.params[key])
         : `${formatNumber(pendulum.params[key])} ${definition.unit}`;
       if (mode === 'torsion' && key === 'r') {
-        definition.max = Math.max(definition.min, Math.min(0.5, pendulum.params.L / 2));
+        definition.max = Math.max(definition.min, pendulum.params.L / 2);
         input.max = String(definition.max);
       }
     });
@@ -4546,17 +4540,25 @@ export function createUI(pendulums, actions, preferences = null) {
     if (!state.walkMode) return;
     state.walkMode = false;
     actions.setWalkMode?.(false);
-    const walkToggle = app.querySelector('#scene-walk-toggle');
-    walkToggle.setAttribute('aria-pressed', 'false');
-    walkToggle.querySelector('span').textContent = 'بدء التجوّل';
   }
 
   function setLabelsVisible(visible) {
     state.showLabels = Boolean(visible);
     actions.setLabelsVisible?.(state.showLabels);
-    const labelsToggle = app.querySelector('#scene-labels-toggle');
-    labelsToggle.setAttribute('aria-pressed', String(state.showLabels));
-    labelsToggle.querySelector('span').textContent = state.showLabels ? 'إخفاء العلامات' : 'إظهار العلامات';
+  }
+
+  function renderSceneGuide(mode) {
+    const guideHeading = app.querySelector('#scene-guide-heading');
+    const guideControls = app.querySelector('#scene-guide-controls');
+    const guideLegend = app.querySelector('#scene-guide-legend');
+    const modeGuide = sceneGuideData[mode] ?? sceneGuideData.all;
+    if (guideHeading) guideHeading.textContent = `${modeGuide.title} — دليل المشهد`;
+    if (guideControls) guideControls.textContent = `${sceneGuideData.shared.controls} ${modeGuide.controls}`;
+    if (guideLegend) {
+      guideLegend.innerHTML = modeGuide.legend.map(([className, label]) =>
+        `<li><span class="legend-swatch ${className}"></span>${label}</li>`,
+      ).join('');
+    }
   }
 
   function setMode(mode) {
@@ -4567,11 +4569,9 @@ export function createUI(pendulums, actions, preferences = null) {
     }
     const visibleModes = visibleModesFor(mode);
     stopWalkMode();
-    if (mode !== 'torsion') {
-      setTorsionCasesMenuOpen(false);
-      clearTorsionCaseSelection();
-    }
-    torsionCasesToggle.hidden = mode !== 'torsion';
+    torsionControlsStack.hidden = mode !== 'torsion';
+    springControlsStack.hidden = mode !== 'spring';
+    globalSpeedControl.hidden = mode === 'torsion' || mode === 'spring';
     sceneDragHint.hidden = mode === 'all';
     if (mode !== 'simple') {
       setSimpleCasesMenuOpen(false);
@@ -4579,6 +4579,9 @@ export function createUI(pendulums, actions, preferences = null) {
     }
     simpleCasesToggle.hidden = mode !== 'simple';
     state.activeMode = mode;
+    renderSceneGuide(state.activeMode);
+    syncTorsionRotationControls();
+    syncSpringControls();
     app.querySelector('.scene-header h3').textContent = mode === 'all'
       ? 'مشهد النواسات الأربعة ثلاثي الأبعاد'
       : `مشهد ${modeTitles[mode]} ثلاثي الأبعاد`;
@@ -4622,11 +4625,6 @@ export function createUI(pendulums, actions, preferences = null) {
       { opacity: 0, y: 10 },
       { opacity: 1, y: 0, duration: 0.42, ease: 'power2.out' },
     );
-    const fresnelButton = app.querySelector('#toggle-fresnel');
-    fresnelButton.hidden = mode !== 'spring';
-    fresnelButton.innerHTML = iconSvg('fresnel');
-    fresnelButton.title = state.showFresnel ? 'إخفاء تمثيل فرينل' : 'إظهار تمثيل فرينل';
-    fresnelButton.setAttribute('aria-pressed', String(state.showFresnel));
     setSimpleCasesMenuOpen(false);
     document.removeEventListener('pointerdown', simpleCasesMenu._closeOnOutsidePointer);
     simpleCaseStatus.hidden = mode !== 'simple' || !selectedSimpleCase;
@@ -4637,11 +4635,6 @@ export function createUI(pendulums, actions, preferences = null) {
     compoundCasesToggle.hidden = mode !== 'compound';
     compoundCaseStatus.hidden = mode !== 'compound' || !selectedCompoundCase;
     app.querySelector('#paid-scenes-note').hidden = mode !== 'all' || accessUnlocked;
-    const walkToggle = app.querySelector('#scene-walk-toggle');
-    walkToggle.disabled = mode === 'all';
-    walkToggle.setAttribute('aria-label', mode === 'all'
-      ? 'التجوّل متاح عند اختيار نواس واحد'
-      : 'بدء أو إيقاف التجوّل داخل الغرفة');
     syncFresnelLayout();
     actions.setMode(mode, { showFresnel: state.showFresnel, visibleModes });
     playCue(mode === 'all' ? 'main' : 'q');
@@ -4673,7 +4666,6 @@ export function createUI(pendulums, actions, preferences = null) {
   const shell = app.querySelector('.app-shell');
   const scenePanel = app.querySelector('.scene-panel');
   const sceneSidebarToggle = app.querySelector('#scene-sidebar-toggle');
-  const sceneFocusToggle = app.querySelector('#scene-focus-toggle');
   const sceneFullscreenToggle = app.querySelector('#scene-fullscreen-toggle');
   const setSidebarExpanded = (nextExpanded) => {
     shell.classList.toggle('sidebar-collapsed', !nextExpanded);
@@ -4695,15 +4687,6 @@ export function createUI(pendulums, actions, preferences = null) {
   const refreshSceneSize = () => {
     window.requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   };
-  const setFocusMode = (on) => {
-    shell.classList.toggle('scene-focus', on);
-    sceneFocusToggle.setAttribute('aria-pressed', String(on));
-    sceneFocusToggle.classList.toggle('is-active', on);
-    sceneFocusToggle.title = on ? 'إنهاء وضع التركيز' : 'وضع التركيز';
-    sceneFocusToggle.setAttribute('aria-label', on ? 'إنهاء وضع التركيز' : 'تفعيل وضع التركيز');
-    refreshSceneSize();
-  };
-  sceneFocusToggle.addEventListener('click', () => setFocusMode(!shell.classList.contains('scene-focus')));
   const setFullscreenPressed = (on) => {
     sceneFullscreenToggle.setAttribute('aria-pressed', String(on));
     sceneFullscreenToggle.classList.toggle('is-active', on);
@@ -4745,12 +4728,8 @@ export function createUI(pendulums, actions, preferences = null) {
     if (state.walkMode) {
       event.preventDefault();
       stopWalkMode();
-      walkToggle.focus();
       return;
     }
-    if (!shell.classList.contains('scene-focus')) return;
-    setFocusMode(false);
-    sceneFocusToggle.focus();
   });
   setSidebarExpanded(false);
   const closeMenu = () => {
@@ -4775,66 +4754,12 @@ export function createUI(pendulums, actions, preferences = null) {
       menuToggle.focus();
     }
   });
-  const sceneControlsToggle = app.querySelector('#scene-controls-toggle');
-  const sceneControlsPanel = app.querySelector('#scene-controls-panel');
-  let sceneIdleTimer = 0;
-  let sceneFadeTimeout = 0;
-  let timelineWasPlaying = false;
-  let draggingTimeline = false;
-  const resetSceneIdle = () => {
-    window.clearTimeout(sceneFadeTimeout);
-    sceneControlsPanel.classList.remove('is-idle');
-    sceneFadeTimeout = window.setTimeout(() => {
-      if (!sceneControlsPanel.matches(':hover, :focus-within') && !draggingTimeline) {
-        sceneControlsPanel.classList.add('is-idle');
-      }
-    }, 4000);
-  };
-  const closeSceneControls = () => {
-    window.clearTimeout(sceneFadeTimeout);
-    sceneControlsPanel.hidden = true;
-    sceneControlsPanel.setAttribute('aria-hidden', 'true');
-    sceneControlsToggle.hidden = false;
-    sceneControlsToggle.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('pointerdown', closeOnOutsidePointer);
-  };
-  const closeOnOutsidePointer = (event) => {
-    if (!sceneControlsPanel.contains(event.target) && !sceneControlsToggle.contains(event.target)) {
-      closeSceneControls();
-    }
-  };
   const closeOpenCaseMenus = () => {
-    ['#torsion-cases-toggle', '#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
+    ['#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
       const toggle = app.querySelector(selector);
       if (toggle && toggle.getAttribute('aria-expanded') === 'true') toggle.click();
     });
   };
-  const openSceneControls = () => {
-    closeSceneHelp();
-    closeOpenCaseMenus();
-    sceneControlsPanel.hidden = false;
-    sceneControlsToggle.hidden = true;
-    sceneControlsToggle.setAttribute('aria-expanded', 'true');
-    sceneControlsPanel.setAttribute('aria-hidden', 'false');
-    resetSceneIdle();
-    document.addEventListener('pointerdown', closeOnOutsidePointer);
-    app.querySelector('#scene-controls-close').focus();
-  };
-  sceneControlsToggle.addEventListener('click', openSceneControls);
-  app.querySelector('#scene-controls-close').addEventListener('click', () => {
-    closeSceneControls();
-    sceneControlsToggle.focus();
-  });
-  sceneControlsPanel.addEventListener('pointermove', resetSceneIdle);
-  sceneControlsPanel.addEventListener('pointerdown', resetSceneIdle);
-  sceneControlsPanel.addEventListener('focusin', resetSceneIdle);
-  sceneControlsPanel.addEventListener('mouseenter', resetSceneIdle);
-  sceneControlsPanel.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      closeSceneControls();
-      sceneControlsToggle.focus();
-    }
-  });
   const sceneHelpToggle = app.querySelector('#scene-help-toggle');
   const sceneHelpPanel = app.querySelector('#scene-help-panel');
   app.querySelector('#onboarding-open').addEventListener('click', openOnboarding);
@@ -4845,19 +4770,17 @@ export function createUI(pendulums, actions, preferences = null) {
   sceneHelpToggle.addEventListener('click', () => {
     const willOpen = sceneHelpPanel.hidden;
     if (willOpen) {
-      closeSceneControls();
       closeOpenCaseMenus();
     }
     sceneHelpPanel.hidden = !willOpen;
     sceneHelpToggle.setAttribute('aria-expanded', String(willOpen));
   });
   app.querySelector('#scene-help-close').addEventListener('click', closeSceneHelp);
-  ['#torsion-cases-toggle', '#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
+  ['#simple-cases-toggle', '#compound-cases-toggle'].forEach((selector) => {
     const toggle = app.querySelector(selector);
     toggle?.addEventListener('click', () => {
       if (toggle.getAttribute('aria-expanded') === 'true') {
         closeSceneHelp();
-        closeSceneControls();
       }
     });
   });
@@ -4874,57 +4797,10 @@ export function createUI(pendulums, actions, preferences = null) {
     sceneDragHint.hidden = true;
   }, { once: true });
 
-  app.querySelectorAll('[data-camera-preset]').forEach((button) => {
-    button.addEventListener('click', () => {
-      stopWalkMode();
-      actions.setCameraPreset?.(state.activeMode, button.dataset.cameraPreset);
-    });
-  });
-  const walkToggle = app.querySelector('#scene-walk-toggle');
-  walkToggle.addEventListener('click', () => {
-    state.walkMode = !state.walkMode;
-    actions.setWalkMode?.(state.walkMode);
-    walkToggle.setAttribute('aria-pressed', String(state.walkMode));
-    walkToggle.querySelector('span').textContent = state.walkMode ? 'إيقاف التجوّل' : 'بدء التجوّل';
-  });
-  const labelsToggle = app.querySelector('#scene-labels-toggle');
-  labelsToggle.addEventListener('click', () => {
-    setLabelsVisible(!state.showLabels);
-  });
-  const sceneToolName = app.querySelector('#scene-tool-name');
-  const sceneToolCaptions = {
-    'zoom-out': 'تصغير',
-    'zoom-in': 'تكبير',
-    'front-view': 'ملاءمة',
-    'toggle-forces': 'القوى',
-    'toggle-energy': 'الطاقة',
-    'toggle-fresnel': 'فرينل',
-    'toggle-audio': 'الصوت',
-  };
-  app.querySelectorAll('.scene-tools .icon-tool').forEach((button) => {
-    const captionKey = Object.keys(sceneToolCaptions).find((key) => button.id === key);
-    if (captionKey) {
-      const caption = document.createElement('span');
-      caption.className = 'scene-tool-caption';
-      caption.setAttribute('aria-hidden', 'true');
-      caption.textContent = sceneToolCaptions[captionKey];
-      button.append(caption);
-    }
-    const showName = () => {
-      if (sceneToolName) sceneToolName.textContent = button.title || button.getAttribute('aria-label') || '';
-    };
-    button.addEventListener('mouseenter', showName);
-    button.addEventListener('focus', showName);
-  });
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented) return;
     const target = event.target;
     const editing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
-    if (!editing && event.key.toLowerCase() === 't') {
-      event.preventDefault();
-      if (sceneControlsPanel.hidden) sceneControlsToggle.click();
-      else closeSceneControls();
-    }
     if (!editing && event.code === 'Space') {
       event.preventDefault();
       app.querySelector('#toggle-play').click();
@@ -4944,49 +4820,6 @@ export function createUI(pendulums, actions, preferences = null) {
   app.querySelectorAll('.rail-tab').forEach((button) => {
     button.addEventListener('click', closeMenu);
   });
-  app.querySelector('#toggle-audio').addEventListener('click', async (event) => {
-    if (!audioContext) {
-      audioContext = new AudioContext();
-    }
-    if (audioContext.state === 'suspended') await audioContext.resume();
-    state.audioEnabled = !state.audioEnabled;
-    event.currentTarget.setAttribute('aria-pressed', String(state.audioEnabled));
-    event.currentTarget.title = state.audioEnabled ? 'إيقاف الصوت الهادئ' : 'تشغيل الصوت الهادئ';
-    event.currentTarget.setAttribute('aria-label', state.audioEnabled ? 'إيقاف الصوت الهادئ' : 'تشغيل الصوت الهادئ');
-    if (state.audioEnabled) {
-      if (!ambientOscillators.length) startAmbient();
-      playCue('main');
-    } else {
-      stopAmbient();
-    }
-  });
-  app.querySelector('#toggle-play').addEventListener('click', (event) => {
-    state.play = !state.play;
-    if (state.play && state.activeMode === 'torsion') clearTorsionCaseSelection();
-    syncPlaybackButton();
-  });
-  app.querySelector('#reset-motion').addEventListener('click', () => {
-    Object.values(pendulums).forEach((pendulum) => pendulum.reset());
-    clearTorsionCaseSelection();
-    syncControls();
-    refreshValues();
-  });
-  app.querySelector('#step-forward').addEventListener('click', () => {
-    state.play = false;
-    if (state.activeMode === 'torsion') clearTorsionCaseSelection();
-    syncPlaybackButton();
-    const pendulum = pendulums[state.activeMode];
-    if (pendulum?.setTime) pendulum.setTime(pendulum.time + pendulum.stats().T0 / 100);
-    refreshValues();
-  });
-  app.querySelector('#step-back').addEventListener('click', () => {
-    state.play = false;
-    if (state.activeMode === 'torsion') clearTorsionCaseSelection();
-    syncPlaybackButton();
-    const pendulum = pendulums[state.activeMode];
-    if (pendulum?.setTime) pendulum.setTime(pendulum.time - pendulum.stats().T0 / 100);
-    refreshValues();
-  });
   const syncSpeedButtons = () => {
     app.querySelectorAll('[data-speed]').forEach((item) => {
       const active = Number(item.dataset.speed) === state.playbackSpeed;
@@ -4994,82 +4827,62 @@ export function createUI(pendulums, actions, preferences = null) {
       item.setAttribute('aria-pressed', String(active));
     });
   };
+  springFresnelToggle.addEventListener('click', () => {
+    state.showFresnel = !state.showFresnel;
+    syncFresnelLayout();
+    syncSpringControls();
+    actions.setMode(state.activeMode, { showFresnel: state.showFresnel, visibleModes: visibleModesFor(state.activeMode) });
+    schedulePreferencesSave();
+  });
+  springPlaybackToggle.addEventListener('click', () => {
+    state.play = !state.play;
+    syncPlaybackButton();
+  });
+  springSpeedToggle.addEventListener('click', () => {
+    const playbackSpeeds = [0.25, 0.5, 1, 2];
+    const index = playbackSpeeds.indexOf(state.playbackSpeed);
+    state.playbackSpeed = playbackSpeeds[(index + 1) % playbackSpeeds.length];
+    syncSpeedButtons();
+    syncSpringControls();
+    schedulePreferencesSave();
+  });
+
   app.querySelectorAll('[data-speed]').forEach((button) => {
     button.addEventListener('click', () => {
       state.playbackSpeed = Number(button.dataset.speed);
       syncSpeedButtons();
+      syncSpringControls();
       schedulePreferencesSave();
     });
   });
   syncSpeedButtons();
-  app.querySelector('#spring-timeline').addEventListener('input', (event) => {
-    state.play = false;
+  torsionRotationToggle?.addEventListener('click', () => {
+    Object.assign(state, toggleTorsionRotation(state));
     syncPlaybackButton();
-    if (spring.setTime) spring.setTime(Number(event.target.value));
-    refreshValues();
+    syncTorsionRotationControls();
   });
-  const timelineInput = app.querySelector('#spring-timeline');
-  timelineInput.addEventListener('pointerdown', () => {
-    draggingTimeline = true;
-    timelineWasPlaying = state.play;
-    state.play = false;
-    syncPlaybackButton();
+  torsionSpeedToggle?.addEventListener('click', () => {
+    state.torsionRotationSpeed = nextTorsionRotationSpeed(state.torsionRotationSpeed);
+    syncTorsionRotationControls();
   });
-  timelineInput.addEventListener('pointerup', () => {
-    draggingTimeline = false;
-    state.play = timelineWasPlaying;
-    syncPlaybackButton();
-  });
-  timelineInput.addEventListener('pointercancel', () => {
-    draggingTimeline = false;
-    state.play = timelineWasPlaying;
-    syncPlaybackButton();
-  });
-  app.querySelector('#zoom-in').addEventListener('click', () => actions.zoomIn?.());
-  app.querySelector('#zoom-out').addEventListener('click', () => actions.zoomOut?.());
-  app.querySelector('#toggle-forces').addEventListener('click', (event) => {
-    state.showForces = !state.showForces;
-    event.currentTarget.title = state.showForces ? 'إخفاء القوى' : 'إظهار القوى';
-    event.currentTarget.setAttribute('aria-label', state.showForces ? 'إخفاء القوى' : 'إظهار القوى');
-    event.currentTarget.setAttribute('aria-pressed', String(state.showForces));
-    event.currentTarget.classList.toggle('is-off', !state.showForces);
-  });
-  app.querySelector('#toggle-energy').addEventListener('click', (event) => {
-    state.showEnergy = !state.showEnergy;
-    event.currentTarget.title = state.showEnergy ? 'إخفاء الطاقة' : 'إظهار الطاقة';
-    event.currentTarget.setAttribute('aria-label', state.showEnergy ? 'إخفاء الطاقة' : 'إظهار الطاقة');
-    event.currentTarget.setAttribute('aria-pressed', String(state.showEnergy));
-    event.currentTarget.classList.toggle('is-off', !state.showEnergy);
-    app.querySelectorAll('.energy-row').forEach((row) => row.classList.toggle('energy-hidden', !state.showEnergy));
-  });
-  app.querySelector('#front-view').addEventListener('click', () => {
-    stopWalkMode();
-    actions.frontView(state.activeMode);
-  });
-  app.querySelector('#toggle-fresnel').addEventListener('click', () => {
-    state.showFresnel = !state.showFresnel;
-    const button = app.querySelector('#toggle-fresnel');
-    button.title = state.showFresnel ? 'إخفاء تمثيل فرينل' : 'إظهار تمثيل فرينل';
-    button.setAttribute('aria-label', state.showFresnel ? 'إخفاء تمثيل فرينل' : 'إظهار تمثيل فرينل');
-    button.setAttribute('aria-pressed', String(state.showFresnel));
-    button.classList.toggle('is-off', !state.showFresnel);
-    syncFresnelLayout();
-    actions.frontView(state.activeMode, state.showFresnel);
+  torsionCircleToggle?.addEventListener('click', (event) => {
+    state.showTorsionCircle = !state.showTorsionCircle;
+    const label = state.showTorsionCircle ? 'إخفاء الدائرة المثلثية' : 'إظهار الدائرة المثلثية';
+    event.currentTarget.title = label;
+    event.currentTarget.setAttribute('aria-label', label);
+    event.currentTarget.setAttribute('aria-pressed', String(state.showTorsionCircle));
+    event.currentTarget.classList.toggle('is-off', !state.showTorsionCircle);
   });
   setMode(state.activeMode);
   if (shouldShowOnboarding) openOnboarding();
 
   function setPlayback(playing) {
-    const next = Boolean(playing);
-    if (state.play !== next) {
-      state.play = next;
-      if (state.play && state.activeMode === 'torsion') clearTorsionCaseSelection();
-    }
+    state.play = Boolean(playing);
     syncPlaybackButton();
+    syncTorsionRotationControls();
   }
 
   function clearActiveCaseSelection() {
-    clearTorsionCaseSelection();
     clearSimpleCaseSelection();
     clearCompoundCaseSelection();
   }
@@ -5081,7 +4894,6 @@ export function createUI(pendulums, actions, preferences = null) {
     syncControls,
     setPlayback,
     clearActiveCaseSelection,
-    clearTorsionCaseSelection,
     stopWalkMode,
     setLabelsVisible,
   };

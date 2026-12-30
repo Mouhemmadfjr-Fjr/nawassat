@@ -63,14 +63,21 @@ export function createSimplePendulum(xStage = 1.9) {
 
   // Realistic lab bob: a brass cylinder with a tapered bottom and a hook.
   const bob = new THREE.Group();
-  const brassMaterial = createMetalMaterial(visual.bodyColor, { roughness: 0.32, metalness: 0.78 });
-  const bobBody = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.18, 32), brassMaterial);
-  const bobTip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.06, 32), brassMaterial);
-  bobTip.position.y = -0.12;
-  bobTip.rotation.x = Math.PI;
+  const brassMaterial = createMetalMaterial(visual.bodyColor, {
+    roughness: 0.32,
+    metalness: 0.78,
+    emissive: visual.bodyColor,
+    emissiveIntensity: 0.32,
+  });
+  const bobBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.32, 3, 3, 3), brassMaterial);
+  const bobTip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.24, 2, 2, 2), brassMaterial);
+  bobTip.position.y = -0.125;
   const bobHook = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 12, 24), brassMaterial);
   bobHook.position.y = 0.11;
   bob.add(bobBody, bobTip, bobHook);
+  const massLabel = createLabel('m1', { color: '#f8fafc', size: 0.34 });
+  massLabel.position.set(0, 0.02, 0.22);
+  bob.add(massLabel);
   group.add(bob);
 
   const stringMaterial = createMaterial('#475569', { roughness: 0.75, metalness: 0.1 });
@@ -216,15 +223,15 @@ export function createSimplePendulum(xStage = 1.9) {
     const radial = bobPosition.clone().sub(pivotPoint).normalize();
     const towardPivot = pivotPoint.clone().sub(bobPosition).normalize();
     const tangent = new THREE.Vector3(Math.cos(values.theta), Math.sin(values.theta), 0);
-    const forceScale = 1;
-    weightArrow.set(bobPosition.clone().add(new THREE.Vector3(0.24, 0, 0.22)), new THREE.Vector3(0, -1, 0), forceScale);
-    tensionArrow.set(bobPosition.clone().add(new THREE.Vector3(-0.24, 0, 0.22)), towardPivot, forceScale * Math.abs(values.tension / (params.m * params.g)));
-    tangentArrow.set(bobPosition.clone().add(new THREE.Vector3(-0.44, 0, 0.22)), tangent.clone().multiplyScalar(Math.sign(values.tangentWeight)), forceScale * Math.abs(values.tangentWeight / (params.m * params.g)));
-    normalArrow.set(bobPosition.clone().add(new THREE.Vector3(0.44, 0, 0.22)), radial.clone().multiplyScalar(Math.sign(values.normalWeight)), forceScale * Math.abs(values.normalWeight / (params.m * params.g)));
-    forceLabels[0].position.copy(bobPosition).add(new THREE.Vector3(0.25, -0.48, 0.2));
-    forceLabels[1].position.copy(bobPosition).add(towardPivot.multiplyScalar(0.5)).add(new THREE.Vector3(-0.34, 0.18, 0.2));
-    forceLabels[2].position.copy(bobPosition).add(new THREE.Vector3(-0.42, -0.16, 0.2));
-    forceLabels[3].position.copy(bobPosition).add(radial.multiplyScalar(0.48)).add(new THREE.Vector3(0.12, 0.14, 0.2));
+    const forceArrowLength = 0.7;
+    weightArrow.set(bobPosition.clone().add(new THREE.Vector3(0.24, 0, 0.22)), new THREE.Vector3(0, -1, 0), forceArrowLength);
+    tensionArrow.set(bobPosition.clone().add(new THREE.Vector3(-0.24, 0, 0.22)), towardPivot, forceArrowLength);
+    tangentArrow.set(bobPosition.clone().add(new THREE.Vector3(-0.44, 0, 0.22)), tangent.clone().multiplyScalar(Math.sign(values.tangentWeight)), forceArrowLength);
+    normalArrow.set(bobPosition.clone().add(new THREE.Vector3(0.44, 0, 0.22)), radial.clone().multiplyScalar(Math.sign(values.normalWeight)), forceArrowLength);
+    forceLabels[0].position.copy(bobPosition).add(new THREE.Vector3(0.25, -0.48 - 0.48 * (forceArrowLength - 1), 0.2));
+    forceLabels[1].position.copy(bobPosition).add(towardPivot.multiplyScalar(forceArrowLength)).add(new THREE.Vector3(-0.34, 0.18, 0.2));
+    forceLabels[2].position.copy(bobPosition).add(tangent.clone().multiplyScalar(forceArrowLength)).add(new THREE.Vector3(-0.42, -0.16, 0.2));
+    forceLabels[3].position.copy(bobPosition).add(radial.multiplyScalar(forceArrowLength)).add(new THREE.Vector3(0.12, 0.14, 0.2));
 
     const detail = flags.detail;
     [vertical, path].forEach((item) => { item.visible = true; });

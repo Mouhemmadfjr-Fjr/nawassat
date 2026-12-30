@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G, springFresnel, springState, springX0 } from '../physics.js';
-import { PENDULUM_VISUAL_GUIDE } from '../pendulum-visual.js';
+import { createPendulumMassMaterial, PENDULUM_VISUAL_GUIDE } from '../pendulum-visual.js';
 import {
   COLORS,
   createArcArrow,
@@ -90,34 +90,15 @@ export function createSpringPendulum(xStage = -5.7) {
 
   const mass = new THREE.Group();
   const massBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.84, 0.9, 1.35, 32),
-    createMetalMaterial(visual.bodyColor, {
-      metalness: 0.46,
-      roughness: 0.26,
-      clearcoat: 0.16,
-      clearcoatRoughness: 0.24,
-    }),
+    new THREE.SphereGeometry(1, 32, 20),
+    createPendulumMassMaterial(),
   );
-  massBody.position.y = -0.12;
   massBody.castShadow = true;
   massBody.receiveShadow = true;
   mass.add(massBody);
-  const massCap = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.84, 0.28, 32),
-    createMetalMaterial('#aeb7bc', { roughness: 0.22, metalness: 0.82 }),
-  );
-  massCap.position.y = 0.66;
-  massCap.castShadow = true;
-  massCap.receiveShadow = true;
-  mass.add(massCap);
-  const hookRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.2, 0.045, 14, 28),
-    createMetalMaterial('#c7ced2', { roughness: 0.24, metalness: 0.86 }),
-  );
-  hookRing.position.y = 0.95;
-  hookRing.rotation.x = Math.PI / 2;
-  hookRing.castShadow = true;
-  mass.add(hookRing);
+  const massLabel = createLabel('m1', { color: '#f8fafc', size: 0.34 });
+  massLabel.position.set(0, 0.08, 0.36);
+  mass.add(massLabel);
   mass.userData.bodyMesh = massBody;
   group.add(mass);
   group.userData.body = mass;
@@ -176,11 +157,6 @@ export function createSpringPendulum(xStage = -5.7) {
         new THREE.Vector3(rulerX, y, 0.11),
         new THREE.Vector3(rulerX + (major ? 0.16 : 0.08), y, 0.11),
       ], { color: '#475569', dash: 2, gap: 0 }));
-      if (major) {
-        const label = createLabel(`${centimetre}`, { size: 0.32 });
-        label.position.set(rulerX - 0.21, y, 0.16);
-        ruler.add(label);
-      }
     }
 
     for (const child of amplitudeMarks.children) {
@@ -266,9 +242,11 @@ export function createSpringPendulum(xStage = -5.7) {
     fresnelGroup.add(originDot);
 
     const M = new THREE.Mesh(
-      new THREE.SphereGeometry(Math.max(0.028, 0.11 * radius), 18, 14),
-      new THREE.MeshBasicMaterial({ color: '#dc2626', depthTest: false }),
+      new THREE.SphereGeometry(1, 32, 20),
+      createPendulumMassMaterial(),
     );
+    M.name = 'fresnel-moving-mass';
+    M.scale.setScalar(Math.max(0.028, 0.11 * radius));
     const M0 = new THREE.Mesh(
       new THREE.SphereGeometry(Math.max(0.028, 0.09 * radius), 16, 12),
       new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.3, depthTest: false }),
@@ -538,27 +516,25 @@ export function createSpringPendulum(xStage = -5.7) {
     const restoringOrigin = centre.clone().add(new THREE.Vector3(0.3, 0, 0));
     const springContact = centre.clone().add(new THREE.Vector3(0, radius, 0));
     const springSign = Math.sign(values.springForce) || 1;
-    const weightLength = 0.12 * values.weight;
-    const tensionLength = 0.12 * Math.abs(values.springForce);
-    const restoringLength = 0.12 * Math.abs(values.restoringForce);
+    const forceArrowLength = 0.7;
     const restoringSign = Math.sign(values.x);
-    weightArrow.set(weightOrigin, new THREE.Vector3(0, -1, 0), weightLength);
-    springArrow.set(springOrigin, new THREE.Vector3(0, springSign, 0), tensionLength);
-    restoringArrow.set(restoringOrigin, new THREE.Vector3(0, restoringSign, 0), restoringLength);
-    springOnBodyArrow.set(springContact, new THREE.Vector3(0, -springSign, 0), tensionLength);
+    weightArrow.set(weightOrigin, new THREE.Vector3(0, -1, 0), forceArrowLength);
+    springArrow.set(springOrigin, new THREE.Vector3(0, springSign, 0), forceArrowLength);
+    restoringArrow.set(restoringOrigin, new THREE.Vector3(0, restoringSign, 0), forceArrowLength);
+    springOnBodyArrow.set(springContact, new THREE.Vector3(0, -springSign, 0), forceArrowLength);
     applicationPoint.position.copy(centre);
     forceCarrier.setPoints([
-      centre.clone().add(new THREE.Vector3(0, -Math.max(weightLength, tensionLength, restoringLength) - 0.12, 0)),
-      centre.clone().add(new THREE.Vector3(0, Math.max(weightLength, tensionLength, restoringLength) + 0.12, 0)),
+      centre.clone().add(new THREE.Vector3(0, -forceArrowLength - 0.12, 0)),
+      centre.clone().add(new THREE.Vector3(0, forceArrowLength + 0.12, 0)),
     ]);
     forceConnectors[0].setEndpoints(centre, weightOrigin);
     forceConnectors[1].setEndpoints(centre, springOrigin);
     forceConnectors[2].setEndpoints(centre, restoringOrigin);
     forceConnectors[3].setEndpoints(centre, springContact);
-    forceLabels[0].position.copy(weightOrigin).add(new THREE.Vector3(0.12, -weightLength - 0.12, 0));
-    forceLabels[1].position.copy(springOrigin).add(new THREE.Vector3(-0.32, springSign * (tensionLength + 0.12), 0));
-    forceLabels[2].position.copy(restoringOrigin).add(new THREE.Vector3(0.12, restoringSign * (restoringLength + 0.12), 0));
-    forceLabels[3].position.copy(springContact).add(new THREE.Vector3(0.12, -tensionLength - 0.12, 0));
+    forceLabels[0].position.copy(weightOrigin).add(new THREE.Vector3(0.12, -forceArrowLength - 0.12, 0));
+    forceLabels[1].position.copy(springOrigin).add(new THREE.Vector3(-0.32, springSign * (forceArrowLength + 0.12), 0));
+    forceLabels[2].position.copy(restoringOrigin).add(new THREE.Vector3(0.12, restoringSign * (forceArrowLength + 0.12), 0));
+    forceLabels[3].position.copy(springContact).add(new THREE.Vector3(0.12, -forceArrowLength - 0.12, 0));
 
     const detail = flags.detail;
     [originLabel, restTick, restDimension, displacementDimension, ruler, amplitudeMarks]

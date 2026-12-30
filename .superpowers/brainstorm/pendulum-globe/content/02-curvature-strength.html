@@ -1,0 +1,67 @@
+<h2>ما مقدار الانحناء المناسب؟</h2>
+<p class="subtitle">كلا الخيارين يوسّع الرقعة بنحو 50% ويبقي مركز سطحها أسفل النواس. الفرق فقط في انخفاض الحواف عن الوسط.</p>
+
+<div class="cards globe-options">
+  <div class="card" data-choice="gentle-curve" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <svg viewBox="0 0 520 300" role="img" aria-label="سطح أرض كبير بانحناء لطيف">
+        <defs>
+          <linearGradient id="skyG" x2="0" y2="1"><stop stop-color="#08101d"/><stop offset="1" stop-color="#02050a"/></linearGradient>
+          <linearGradient id="seaG" x2="0" y2="1"><stop stop-color="#45baf7"/><stop offset=".62" stop-color="#1265b1"/><stop offset="1" stop-color="#092a61"/></linearGradient>
+          <linearGradient id="rimG" x2="0" y2="1"><stop stop-color="#55d6ff"/><stop offset="1" stop-color="#07182e"/></linearGradient>
+          <clipPath id="landG"><path d="M35 207 Q45 126 145 92 Q259 58 375 92 Q474 126 485 207 Q378 243 260 245 Q143 243 35 207Z"/></clipPath>
+          <filter id="softG"><feGaussianBlur stdDeviation="7"/></filter>
+        </defs>
+        <rect width="520" height="300" fill="url(#skyG)"/>
+        <g fill="#d9eaff" opacity=".8"><circle cx="54" cy="42" r="1.4"/><circle cx="132" cy="34" r="1"/><circle cx="438" cy="55" r="1.5"/><circle cx="470" cy="91" r="1"/><circle cx="78" cy="91" r="1"/></g>
+        <ellipse cx="260" cy="219" rx="218" ry="42" fill="#1b9fff" opacity=".23" filter="url(#softG)"/>
+        <path d="M35 202 Q45 121 145 87 Q259 53 375 87 Q474 121 485 202 L485 217 Q378 253 260 255 Q143 253 35 217Z" fill="url(#rimG)" stroke="#75dcff" stroke-width="2"/>
+        <path d="M35 202 Q45 121 145 87 Q259 53 375 87 Q474 121 485 202 Q378 238 260 240 Q143 238 35 202Z" fill="url(#seaG)" stroke="#9cecff" stroke-width="2.5"/>
+        <g clip-path="url(#landG)" fill="#69bd69" stroke="#a6e487" stroke-width="2">
+          <path d="M84 133l28-23 33 4 14 19-13 15-25 6-12 16-23-6-13-16z"/><path d="M154 164l22 3 16 23-9 29-17 25-12-10-2-23-13-18z"/>
+          <path d="M238 119l29-17 29 8 14 17-9 17-24 2-11 15-26-8-17-17z"/><path d="M276 162l24 5 14 21-8 33-18 25-11-21-8-26-12-17z"/>
+          <path d="M341 128l34-12 30 11 8 18-25 12-14 20-28-4-16-17z"/><path d="M384 171l23-7 20 17-6 22-20 13-19-14z"/>
+        </g>
+        <path d="M50 201 Q150 234 260 235 Q370 234 470 201" fill="none" stroke="#c5f5ff" stroke-opacity=".65" stroke-width="2"/>
+        <circle cx="260" cy="17" r="5" fill="#fff"/><circle cx="260" cy="41" r="4" fill="#fff"/><path d="M260 43v27m-10-13h20" stroke="#d9e8f4" stroke-width="3"/>
+      </svg>
+    </div>
+    <div class="card-body"><h3>أ — انحناء لطيف</h3><p>تغيّر خفيف في الارتفاع من الوسط إلى الأطراف (نحو 0.5 وحدة مشهدية). شكل أرضية كروية هادئ، مع مساحة مريحة حول النواس.</p></div>
+  </div>
+  <div class="card" data-choice="pronounced-curve" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <svg viewBox="0 0 520 300" role="img" aria-label="سطح أرض كبير بانحناء واضح مثل سطح الكرة الأرضية">
+        <defs>
+          <linearGradient id="skyP" x2="0" y2="1"><stop stop-color="#08101d"/><stop offset="1" stop-color="#02050a"/></linearGradient>
+          <linearGradient id="seaP" x2="0" y2="1"><stop stop-color="#45baf7"/><stop offset=".62" stop-color="#1265b1"/><stop offset="1" stop-color="#092a61"/></linearGradient>
+          <linearGradient id="rimP" x2="0" y2="1"><stop stop-color="#55d6ff"/><stop offset="1" stop-color="#07182e"/></linearGradient>
+          <clipPath id="landP"><path d="M32 213 Q44 101 142 66 Q259 23 378 66 Q476 101 488 213 Q381 266 260 268 Q137 266 32 213Z"/></clipPath>
+          <filter id="softP"><feGaussianBlur stdDeviation="8"/></filter>
+        </defs>
+        <rect width="520" height="300" fill="url(#skyP)"/>
+        <g fill="#d9eaff" opacity=".8"><circle cx="54" cy="42" r="1.4"/><circle cx="132" cy="34" r="1"/><circle cx="438" cy="55" r="1.5"/><circle cx="470" cy="91" r="1"/><circle cx="78" cy="91" r="1"/></g>
+        <ellipse cx="260" cy="226" rx="222" ry="55" fill="#1b9fff" opacity=".27" filter="url(#softP)"/>
+        <path d="M32 207 Q44 95 142 61 Q259 18 378 61 Q476 95 488 207 L488 222 Q381 275 260 277 Q137 275 32 222Z" fill="url(#rimP)" stroke="#75dcff" stroke-width="2"/>
+        <path d="M32 207 Q44 95 142 61 Q259 18 378 61 Q476 95 488 207 Q381 260 260 262 Q137 260 32 207Z" fill="url(#seaP)" stroke="#9cecff" stroke-width="2.5"/>
+        <g clip-path="url(#landP)" fill="#69bd69" stroke="#a6e487" stroke-width="2">
+          <path d="M84 113l28-23 33 4 14 19-13 15-25 6-12 16-23-6-13-16z"/><path d="M154 148l22 3 16 23-9 29-17 25-12-10-2-23-13-18z"/>
+          <path d="M238 99l29-17 29 8 14 17-9 17-24 2-11 15-26-8-17-17z"/><path d="M276 146l24 5 14 21-8 33-18 25-11-21-8-26-12-17z"/>
+          <path d="M341 108l34-12 30 11 8 18-25 12-14 20-28-4-16-17z"/><path d="M384 157l23-7 20 17-6 22-20 13-19-14z"/>
+        </g>
+        <path d="M47 206 Q148 255 260 257 Q372 255 473 206" fill="none" stroke="#c5f5ff" stroke-opacity=".75" stroke-width="2.5"/>
+        <circle cx="260" cy="17" r="5" fill="#fff"/><circle cx="260" cy="41" r="4" fill="#fff"/><path d="M260 43v27m-10-13h20" stroke="#d9e8f4" stroke-width="3"/>
+      </svg>
+    </div>
+    <div class="card-body"><h3>ب — انحناء أوضح</h3><p>تغيّر أكبر في الارتفاع (نحو 1.1 وحدة مشهدية). يجعل الأفق كرويًا بوضوح، لكنه يرفع وسط الرقعة نسبيًا عن الحواف.</p></div>
+  </div>
+</div>
+<p class="subtitle" style="margin-top:1rem">انقر على أحد الخيارين، ثم أرسل الحرف هنا.</p>
+<style>
+.globe-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.globe-options .card { overflow: hidden; cursor: pointer; border: 1px solid rgba(143,190,220,.22); transition: border-color .2s, transform .2s; }
+.globe-options .card:hover { transform: translateY(-3px); border-color: #58c9ff; }
+.globe-options .card.selected { border-color: #55d9ff; box-shadow: 0 0 0 2px rgba(85,217,255,.35), 0 10px 30px rgba(0,0,0,.35); }
+.globe-options .card-image { padding: .65rem; background: #03070d; }
+.globe-options svg { display: block; width: 100%; height: auto; border-radius: .55rem; }
+@media (max-width: 700px) { .globe-options { grid-template-columns: 1fr; } }
+</style>
