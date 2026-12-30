@@ -309,17 +309,20 @@ export function createCompoundPendulum(xStage = 5.7) {
       0.15,
     );
 
-    const forceScale = 1;
+    const forceArrowLength = 0.7;
     const weightOrigin = worldCentre.clone().add(new THREE.Vector3(0.28, 0, 0.15));
-    weightArrow.set(weightOrigin, new THREE.Vector3(0, -1, 0), forceScale);
+    weightArrow.set(weightOrigin, new THREE.Vector3(0, -1, 0), forceArrowLength);
     const reactionOrigin = pivotPoint.clone().add(new THREE.Vector3(0.15, 0, 0.2));
     reactionArrow.set(
       reactionOrigin,
       new THREE.Vector3(values.reaction.Rx, values.reaction.Ry, 0),
-      forceScale * values.reactionMagnitude / (values.m * G),
+      forceArrowLength,
     );
-    weightLabel.position.copy(weightOrigin).add(new THREE.Vector3(0.1, -0.48, 0));
-    reactionLabel.position.copy(reactionOrigin).add(new THREE.Vector3(0.17, 0.23, 0));
+    weightLabel.position.copy(weightOrigin).add(new THREE.Vector3(0.1, -forceArrowLength - 0.08, 0));
+    reactionLabel.position.copy(reactionOrigin).addScaledVector(
+      new THREE.Vector3(values.reaction.Rx, values.reaction.Ry, 0).normalize(),
+      forceArrowLength,
+    ).add(new THREE.Vector3(0.17, 0.23, 0));
 
     const detail = flags.detail;
     [equilibrium, centre].forEach((item) => { item.visible = true; });

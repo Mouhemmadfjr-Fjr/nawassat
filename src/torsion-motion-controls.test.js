@@ -47,9 +47,10 @@ test('torsion rotation controls cycle speed and pause torsion without affecting 
 });
 
 test('torsion controls keep the circle toggle and present two icon-only controls below it', async () => {
-  const [uiSource, mainSource] = await Promise.all([
+  const [uiSource, mainSource, cssSource] = await Promise.all([
     readFile(new URL('./ui.js', import.meta.url), 'utf8'),
     readFile(new URL('./main.js', import.meta.url), 'utf8'),
+    readFile(new URL('./style.css', import.meta.url), 'utf8'),
   ]);
 
   const stackStart = uiSource.indexOf('id="torsion-controls-stack"');
@@ -60,7 +61,37 @@ test('torsion controls keep the circle toggle and present two icon-only controls
   assert.ok(motionControls > circleToggle, 'rotation controls appear below the circle toggle');
   assert.match(uiSource, /id="toggle-torsion-rotation"/);
   assert.match(uiSource, /id="cycle-torsion-rotation-speed"/);
+  assert.match(uiSource, /id="global-speed-control"/);
+  assert.match(uiSource, /globalSpeedControl\.hidden = mode === 'torsion'/);
   assert.match(uiSource, /iconSvg\('speedometer'\)/);
+  assert.match(uiSource, /class="torsion-speed-value">×1<\/span>/);
+  assert.match(uiSource, /torsionSpeedValue\.textContent = `×\$\{state\.torsionRotationSpeed\}`/);
+  assert.match(
+    cssSource,
+    /\.torsion-speed-control\s*\{[^}]*display:\s*inline-flex;[^}]*gap:\s*3px;/,
+    'the speed icon and its number sit side by side without overlap',
+  );
+  assert.doesNotMatch(
+    cssSource,
+    /\.torsion-speed-value\s*\{[^}]*position:\s*absolute/,
+    'the speed number must not be overlaid on top of the icon',
+  );
   assert.match(mainSource, /getPlaybackSpeedForMode\(ui\.state\)/);
   assert.match(mainSource, /isAnimationPlaying\(ui\.state\)/);
+});
+
+test('spring uses the torsion-style control stack with a Fresnel toggle', async () => {
+  const uiSource = await readFile(new URL('./ui.js', import.meta.url), 'utf8');
+  const stackStart = uiSource.indexOf('id="torsion-controls-stack"');
+  const springStart = uiSource.indexOf('id="spring-controls-stack"');
+
+  assert.ok(stackStart >= 0, 'the shared torsion-style stack host exists');
+  assert.ok(springStart >= 0, 'the spring control stack is present');
+  assert.equal(uiSource.slice(springStart, springStart + 220).includes('top: 14px'), false, 'spring controls reuse the shared torsion position instead of a separate page location');
+  assert.match(uiSource, /id="toggle-spring-fresnel"/);
+  assert.match(uiSource, /تمثيل فرينل/);
+  assert.match(uiSource, /state\.showFresnel = !state\.showFresnel/);
+  assert.match(uiSource, /springControlsStack\.hidden = mode !== 'spring'/);
+  assert.match(uiSource, /<button class="torsion-circle-toggle" id="toggle-torsion-circle"/);
+  assert.match(uiSource, /<button class="torsion-circle-toggle spring-fresnel-toggle" id="toggle-spring-fresnel"/);
 });

@@ -13,9 +13,11 @@ import { createCompoundPendulum } from './scene/compound.js';
 import { createSimplePendulum } from './scene/simple.js';
 import { createSpringPendulum } from './scene/spring.js';
 import { createTorsionPendulum } from './scene/torsion.js';
+import { torsionMassDragTarget, torsionMassSliderTarget } from './scene/torsion/mass-drag.js';
 import { createContactShadow, createStudioFloor, STUDIO_FLOOR_Y } from './scene/common.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createUI } from './ui.js';
+import { getPlaybackSpeedForMode, isAnimationPlaying } from './torsion-motion-controls.js';
 import { gameLevels } from './game/levels.js';
 import { createLabRoomAsync, disposeLabRoom } from './game/lab-room.js';
 import { mountMobileControls } from './game/game-ui.js';
@@ -794,6 +796,17 @@ const dragWorldPoint = new THREE.Vector3();
 let sceneDrag = null;
 const dragCanvasTouches = new Map();
 
+function latinNumericInputValue(value) {
+  const normalized = String(value ?? '')
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/[٫]/g, '.')
+    .replace(/[٬]/g, '')
+    .replace(/[^0-9.]/g, '');
+  const [integer = '', ...decimalParts] = normalized.split('.');
+  return decimalParts.length ? `${integer}.${decimalParts.join('')}` : integer;
+}
+
 const torsionMassEditor = document.createElement('aside');
 torsionMassEditor.className = 'torsion-mass-editor';
 torsionMassEditor.setAttribute('aria-label', 'لوحة تعديل كتلة نواس الفتل');
@@ -801,22 +814,40 @@ torsionMassEditor.hidden = true;
 torsionMassEditor.innerHTML = `
   <div class="torsion-mass-editor-title"><strong data-editor-name>m1</strong><span data-editor-subtitle>كتلة مختارة</span></div>
   <div data-editor-mass-fields>
-    <label><span>الوزن (kg)</span><input data-editor-weight type="number" inputmode="decimal" lang="en" dir="ltr" min="0.01" max="0.5" step="0.01" value="0.10"></label>
+    <label><span>الوزن (kg)</span><input data-editor-weight type="text" inputmode="decimal" lang="en-US" dir="ltr" pattern="[0-9]*[.]?[0-9]*" min="0.25" max="5" step="0.25" value="0.25"></label>
     <label class="torsion-mass-radius-control">
       <span>بعد الكتلة عن مركز تعليق الجسم</span>
-      <input data-editor-radius type="range" min="0" max="0.5" step="0.01" value="0.25">
+      <input data-editor-radius type="range" min="-0.5" max="0.5" step="0.005" value="0.25" aria-label="موقع الكتلة: سالب يسار، صفر وسط، موجب يمين">
+      <span class="torsion-mass-radius-center" aria-hidden="true"></span>
       <output data-editor-radius-value></output>
     </label>
   </div>
   <div data-editor-rod-fields hidden>
-    <label><span>طول الساق L (m)</span><input data-editor-length type="number" inputmode="decimal" lang="en" dir="ltr" min="0.01" max="1.5" step="0.01" value="1"><button type="button" data-editor-reset-length title="إعادة طول الساق إلى 1 m">استعادة</button></label>
-    <label><span>كتلة الساق M (kg)</span><input data-editor-rod-mass type="number" inputmode="decimal" lang="en" dir="ltr" min="0" max="0.5" step="0.01" value="0"></label>
+    <label><span>طول الساق L (m)</span><input data-editor-length type="text" inputmode="decimal" lang="en-US" dir="ltr" pattern="[0-9]*[.]?[0-9]*" min="0.5" max="4" step="0.01" value="1"><button type="button" data-editor-reset-length title="إعادة طول الساق إلى 1 m">استعادة</button></label>
+    <label><span>كتلة الساق M (kg)</span><input data-editor-rod-mass type="text" inputmode="decimal" lang="en-US" dir="ltr" pattern="[0-9]*[.]?[0-9]*" min="0" max="0.5" step="0.01" value="0"></label>
   </div>
   <button type="button" data-editor-close>تم</button>
 `;
 dragCanvas.parentElement?.append(torsionMassEditor);
 
-function syncTorsionMassEditor() {
+function formatEditorNumber(value) {
+  return Number(value).toFixed(3).replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1');
+}
+
+function formatTorsionMass(value) {
+  if (!Number.isFinite(value)) return '—';
+  const rounded = Math.round(value * 10) / 10;
+  return Object.is(rounded, -0) ? '0' : String(rounded);
+}
+
+function clampTorsionMassesToRod(pendulum) {
+  const maximumRadius = pendulum.params.L / 2;
+  pendulum.params.masses?.forEach((item) => {
+    item.r = THREE.MathUtils.clamp(Number(item.r) || 0, 0, maximumRadius);
+  });
+}
+
+function syncTorsionMassEditor(force = false) {
   if (activeMode !== 'torsion') {
     torsionMassEditor.hidden = true;
     return;
@@ -837,11 +868,15 @@ function syncTorsionMassEditor() {
   massFields.hidden = rodEditing;
   rodFields.hidden = !rodEditing;
 
+  const syncFieldValue = (input, value) => {
+    if (force || document.activeElement !== input) input.value = value;
+  };
+
   if (rodEditing) {
     titleName.textContent = 'L';
     subtitle.textContent = 'الساق مختارة';
-    torsionMassEditor.querySelector('[data-editor-length]').value = Number(pendulum.params.L).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 3 });
-    torsionMassEditor.querySelector('[data-editor-rod-mass]').value = Number(pendulum.params.M).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 3 });
+    syncFieldValue(torsionMassEditor.querySelector('[data-editor-length]'), formatEditorNumber(pendulum.params.L));
+    syncFieldValue(torsionMassEditor.querySelector('[data-editor-rod-mass]'), formatEditorNumber(pendulum.params.M));
   } else {
     titleName.textContent = mass.id;
     subtitle.textContent = 'كتلة مختارة';
@@ -853,13 +888,14 @@ function syncTorsionMassEditor() {
   }
 
   const weightInput = torsionMassEditor.querySelector('[data-editor-weight]');
-  weightInput.value = Number(mass.m).toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 3 });
-
+  weightInput.value = formatTorsionMass(mass.m);
   const radiusInput = torsionMassEditor.querySelector('[data-editor-radius]');
   const maximumRadius = pendulum.params.L / 2;
-  radiusInput.max = String(Math.min(0.5, maximumRadius));
+  mass.r = THREE.MathUtils.clamp(Number(mass.r) || 0, 0, maximumRadius);
+  radiusInput.min = String(-maximumRadius);
+  radiusInput.max = String(maximumRadius);
   radiusInput.step = '0.005';
-  radiusInput.value = String(THREE.MathUtils.clamp(mass.r, 0, maximumRadius));
+  radiusInput.value = String((mass.angle ?? 0) >= Math.PI / 2 ? -mass.r : mass.r);
   const radiusValue = torsionMassEditor.querySelector('[data-editor-radius-value]');
   if (radiusValue) {
     const normalizedRadius = maximumRadius > 0 ? mass.r / pendulum.params.L : 0;
@@ -891,6 +927,38 @@ function returnPositionTorsionEditor(pendulum) {
   }
 }
 
+[torsionMassEditor.querySelector('[data-editor-weight]'), torsionMassEditor.querySelector('[data-editor-length]'), torsionMassEditor.querySelector('[data-editor-rod-mass]')].forEach((input) => {
+  input?.addEventListener('beforeinput', (event) => {
+    if (typeof event.data === 'string') {
+      event.preventDefault();
+      const normalized = latinNumericInputValue(event.data);
+      if (!normalized) return;
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? start;
+      input.value = `${input.value.slice(0, start)}${normalized}${input.value.slice(end)}`;
+      const cursor = start + normalized.length;
+      input.setSelectionRange(cursor, cursor);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  input?.addEventListener('paste', (event) => {
+    event.preventDefault();
+    const normalized = latinNumericInputValue(event.clipboardData?.getData('text') ?? '');
+    if (!normalized) return;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    input.value = `${input.value.slice(0, start)}${normalized}${input.value.slice(end)}`;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+});
+
+function editorNumber(input) {
+  const normalized = latinNumericInputValue(input.value);
+  if (normalized === '' || normalized === '.') return null;
+  const value = Number(normalized);
+  return Number.isFinite(value) ? value : null;
+}
+
 const torsionWeightInput = torsionMassEditor.querySelector('[data-editor-weight]');
 const torsionRadiusInput = torsionMassEditor.querySelector('[data-editor-radius]');
 torsionWeightInput.addEventListener('input', () => {
@@ -898,44 +966,74 @@ torsionWeightInput.addEventListener('input', () => {
   const pendulum = pendulums.torsion;
   const mass = pendulum.params.masses.find((item) => item.id === pendulum.group.userData.selectedTorsionMassId);
   if (!mass) return;
-  const weight = Number(torsionWeightInput.value);
-  if (!Number.isFinite(weight)) return;
-  mass.m = THREE.MathUtils.clamp(weight, 0.01, 0.5);
+  const weight = editorNumber(torsionWeightInput);
+  if (weight === null || weight < 0.25 || weight > 5) return;
+  mass.m = weight;
   pendulum.reset();
   ui.syncControls();
   syncTorsionMassEditor();
+});
+torsionWeightInput.addEventListener('blur', () => {
+  if (activeMode !== 'torsion') return;
+  const pendulum = pendulums.torsion;
+  const mass = pendulum.params.masses.find((item) => item.id === pendulum.group.userData.selectedTorsionMassId);
+  const weight = editorNumber(torsionWeightInput);
+  if (mass && weight !== null) mass.m = THREE.MathUtils.clamp(weight, 0.25, 5);
+  pendulum.reset();
+  ui.syncControls();
+  syncTorsionMassEditor(true);
 });
 const torsionLengthInput = torsionMassEditor.querySelector('[data-editor-length]');
 const torsionRodMassInput = torsionMassEditor.querySelector('[data-editor-rod-mass]');
 torsionLengthInput.addEventListener('input', () => {
   if (activeMode !== 'torsion') return;
   const pendulum = pendulums.torsion;
-  const length = Number(torsionLengthInput.value);
-  if (!Number.isFinite(length)) return;
-  pendulum.params.L = THREE.MathUtils.clamp(length, 0.01, 1.5);
-  if (length <= 0) torsionLengthInput.value = '0.01';
+  const length = editorNumber(torsionLengthInput);
+  if (length === null || length < 0.5 || length > 4) return;
+  pendulum.params.L = length;
+  clampTorsionMassesToRod(pendulum);
   pendulum.reset();
   ui.syncControls();
   syncTorsionMassEditor();
+});
+torsionLengthInput.addEventListener('blur', () => {
+  if (activeMode !== 'torsion') return;
+  const pendulum = pendulums.torsion;
+  const length = editorNumber(torsionLengthInput);
+  if (length !== null) pendulum.params.L = THREE.MathUtils.clamp(length, 0.5, 4);
+  clampTorsionMassesToRod(pendulum);
+  pendulum.reset();
+  ui.syncControls();
+  syncTorsionMassEditor(true);
 });
 torsionMassEditor.querySelector('[data-editor-reset-length]').addEventListener('click', () => {
   if (activeMode !== 'torsion') return;
   const pendulum = pendulums.torsion;
   pendulum.params.L = 1;
+  clampTorsionMassesToRod(pendulum);
   torsionLengthInput.value = '1';
   pendulum.reset();
   ui.syncControls();
-  syncTorsionMassEditor();
+  syncTorsionMassEditor(true);
 });
 torsionRodMassInput.addEventListener('input', () => {
   if (activeMode !== 'torsion') return;
   const pendulum = pendulums.torsion;
-  const rodMass = Number(torsionRodMassInput.value);
-  if (!Number.isFinite(rodMass)) return;
-  pendulum.params.M = THREE.MathUtils.clamp(rodMass, 0, 0.5);
+  const rodMass = editorNumber(torsionRodMassInput);
+  if (rodMass === null || rodMass < 0 || rodMass > 0.5) return;
+  pendulum.params.M = rodMass;
   pendulum.reset();
   ui.syncControls();
   syncTorsionMassEditor();
+});
+torsionRodMassInput.addEventListener('blur', () => {
+  if (activeMode !== 'torsion') return;
+  const pendulum = pendulums.torsion;
+  const rodMass = editorNumber(torsionRodMassInput);
+  if (rodMass !== null) pendulum.params.M = THREE.MathUtils.clamp(rodMass, 0, 0.5);
+  pendulum.reset();
+  ui.syncControls();
+  syncTorsionMassEditor(true);
 });
 torsionRadiusInput.addEventListener('input', () => {
   if (activeMode !== 'torsion') return;
@@ -943,8 +1041,11 @@ torsionRadiusInput.addEventListener('input', () => {
   const mass = pendulum.params.masses.find((item) => item.id === pendulum.group.userData.selectedTorsionMassId);
   if (!mass) return;
   const maximumRadius = pendulum.params.L / 2;
-  mass.r = THREE.MathUtils.clamp(Number(torsionRadiusInput.value), 0, maximumRadius);
-  mass.angle = mass.r > 0 ? (mass.angle ?? 0) : 0;
+  const sliderTarget = torsionMassSliderTarget(Number(torsionRadiusInput.value), maximumRadius);
+  mass.r = sliderTarget.r;
+  mass.angle = sliderTarget.angle;
+  mass.x = sliderTarget.x;
+  mass.z = 0;
   pendulum.reset();
   ui.syncControls();
   syncTorsionMassEditor();
@@ -1091,10 +1192,6 @@ function startSceneDrag(event) {
     pendulum.group.userData.selectedTorsionMass = true;
     ui.syncControls();
     syncTorsionMassEditor();
-    const selectedEditor = document.querySelector('#scene-controls-panel');
-    if (selectedEditor?.hidden) {
-      document.querySelector('#scene-controls-toggle')?.click();
-    }
   }
   if (activeMode === 'spring') {
     state.startX = pendulum.stats().x;
@@ -1151,23 +1248,24 @@ function updateSceneDrag(event) {
       dragRaycaster.setFromCamera(dragPointer, camera);
       if (!dragRaycaster.ray.intersectPlane(drag.plane, dragWorldPoint)) return;
 
-      const pivotWorld = drag.pivot.clone();
-      const radialX = dragWorldPoint.x - pivotWorld.x;
-      const maximumRadius = Math.min(0.5, pendulum.params.L / 2);
-      mass.r = THREE.MathUtils.clamp(
-        Math.abs(radialX) / Math.max(1, pendulum.group.userData.rodScale ?? 4.4),
-        0.02,
-        maximumRadius,
-      );
-      mass.r = THREE.MathUtils.clamp(mass.r, 0.02, maximumRadius);
-      mass.angle = radialX >= 0 ? 0 : Math.PI;
-      mass.x = radialX >= 0 ? mass.r : -mass.r;
+      const pivotWorld = drag.pivot;
+      const target = torsionMassDragTarget({
+        dx: dragWorldPoint.x - pivotWorld.x,
+        dz: dragWorldPoint.z - pivotWorld.z,
+        theta: drag.startAngle,
+        scale: Math.max(1, pendulum.group.userData.rodScale ?? 4.4),
+        maxRadius: pendulum.params.L / 2,
+      });
+      mass.r = target.r;
+      mass.angle = target.angle;
+      mass.x = target.x;
       mass.z = 0;
       pendulum.setInitialAngle(drag.startAngle);
     }
   }
   ui.syncControls();
   syncTorsionMassEditor();
+  requestSceneRender();
   event.preventDefault();
 }
 
@@ -1537,9 +1635,11 @@ function animate(timestamp) {
   if (!pageVisible || !sceneVisible) return;
   updateAutomaticQuality(timestamp);
   const frameDelta = Math.min(clock.getDelta(), 0.05);
-  const dt = Math.min(frameDelta * (ui.state.playbackSpeed ?? 1), 0.05);
-  moveFirstPerson(dt);
-  animationFlags.play = Boolean(ui.state.play);
+  const dt = Math.min(frameDelta * getPlaybackSpeedForMode(ui.state), 0.05);
+  const cameraDelta = Math.min(frameDelta * (ui.state.playbackSpeed ?? 1), 0.05);
+  const simulationPlaying = isAnimationPlaying(ui.state);
+  moveFirstPerson(cameraDelta);
+  animationFlags.play = simulationPlaying;
   animationFlags.showForces = Boolean(ui.state.showForces);
   animationFlags.showTorsionCircle = Boolean(ui.state.showTorsionCircle);
   animationFlags.showLabels = Boolean(ui.state.showLabels);
@@ -1583,7 +1683,7 @@ function animate(timestamp) {
     trail.visible = realismEnabled && qualityLevel !== 'low' && modeVisible;
     if (trail.visible) {
       object.getWorldPosition(worldMotionPosition);
-      updateMotionTrail(trail, worldMotionPosition, ui.state.play);
+      updateMotionTrail(trail, worldMotionPosition, simulationPlaying);
     }
 
     const speed = typeof pendulums[mode].stats === 'function'
@@ -1607,13 +1707,13 @@ function animate(timestamp) {
     ui.refresh();
   }
   const controlsChanged = orbitControls.update();
-  constrainCameraToRoom(dt);
+  constrainCameraToRoom(cameraDelta);
   if (realismEnabled && qualityLevel !== 'low' && effectComposer) {
     effectComposer.render();
   } else {
     renderer.render(scene, camera);
   }
-  if (ui.state.play || (walkMode && movementKeys.size > 0) || controlsChanged) {
+  if (simulationPlaying || (walkMode && movementKeys.size > 0) || controlsChanged) {
     requestSceneRender();
   }
 }

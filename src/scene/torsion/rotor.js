@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createPendulumMassMaterial } from '../../pendulum-visual.js';
 import { COLORS, createGlossMaterial, createMetalMaterial } from '../common.js';
 
 export function createTorsionRotor({ params, visual, scale, rotorY }) {
@@ -22,17 +23,9 @@ export function createTorsionRotor({ params, visual, scale, rotorY }) {
   wireAnchor.position.y = rod.geometry.parameters.radiusTop + wireAnchor.geometry.parameters.height / 2;
 
   const massGeometry = new THREE.SphereGeometry(1, 32, 20);
-  const massMaterial = createMetalMaterial('#111111', {
-    roughness: 0.34,
-    metalness: 0.12,
-    clearcoat: 0.08,
-    clearcoatRoughness: 0.3,
-    emissive: '#111111',
-    emissiveIntensity: 0.04,
-  });
 
   const masses = params.masses.map((massState, index) => {
-    const mesh = new THREE.Mesh(massGeometry.clone(), massMaterial.clone());
+    const mesh = new THREE.Mesh(massGeometry.clone(), createPendulumMassMaterial());
     mesh.name = `torsion-mass-${massState.id}`;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -68,9 +61,11 @@ export function createTorsionRotor({ params, visual, scale, rotorY }) {
     massSelectionRing,
     wireAttachmentY: rotor.position.y + wireAnchor.position.y + wireAnchor.geometry.parameters.height / 2,
     update({ params: nextParams, detail, theta, selectedMassId = null }) {
-      const span = scale * nextParams.L;
+      const safeLength = THREE.MathUtils.clamp(Number(nextParams.L) || 1, 0.5, 4);
+      const span = scale * safeLength;
       rotor.rotation.y = theta;
-      rod.scale.y = span;
+      rod.visible = true;
+      rod.scale.set(1, span, 1);
 
       massSelectionRing.visible = false;
       for (const [indexNumber, mesh] of masses.entries()) {

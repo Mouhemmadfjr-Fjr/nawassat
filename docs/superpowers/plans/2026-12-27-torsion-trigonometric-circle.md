@@ -12,7 +12,7 @@
 
 - Do not alter existing uncommitted user changes outside the requested feature.
 - The circle's diameter must equal the full visible rod length; it lies in the rod's horizontal rotation plane and is centered on the torsion axis.
-- The circle and `θₘₐₓ`, `θ`, `α` labels are initially hidden and are controlled together.
+- The circle, four quadrants, 16 radian angle labels, and `θₘₐₓ`, `θ`, `α` labels are initially hidden and are controlled together.
 - The default shared label size and unrelated force/torque visibility behavior remain unchanged.
 - Use semantic button markup and synchronize `aria-pressed`, title, and accessible label.
 

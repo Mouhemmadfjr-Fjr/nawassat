@@ -46,3 +46,8 @@
 - `test-driven-development` — اختبار نصف القطر وتحديثه قبل تنفيذ الوحدة.
 - `systematic-debugging`، `verification-before-completion`.
 
+### ميزة 2026-12-27 — صف سحب دليل الرموز
+
+طبقة واحدة — الواجهة (`src/style.css`، والتحقق من `src/ui.js` دون تغييرها):
+- `ui-ux-pro-max` — موضع صف السحب وخلفيته وحدوده، بما يطابق RTL والمجموعات.
+
