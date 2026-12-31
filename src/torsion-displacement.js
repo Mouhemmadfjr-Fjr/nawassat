@@ -7,11 +7,17 @@ import {
 
 const EPSILON = 1e-9;
 
-export function torsionInertiaBreakdown({ M, L, masses } = {}) {
+export function torsionInertiaBreakdown({ M, L, masses, shape = 'rod' } = {}) {
   const safeLength = THREE_SAFE_CLAMP(Number(L) || 1, 0.5, 4);
-  const rodMass = Number(M);
-  const rodInertia = Number.isFinite(rodMass) && rodMass > 0
-    ? rodMass * safeLength ** 2 / 12
+  const bodyMass = Number(M);
+  const selectedShape = ['rod', 'disk', 'ring'].includes(shape) ? shape : 'rod';
+  const radius = safeLength / 2;
+  const bodyInertia = Number.isFinite(bodyMass) && bodyMass > 0
+    ? selectedShape === 'disk'
+      ? bodyMass * radius ** 2 / 2
+      : selectedShape === 'ring'
+        ? bodyMass * radius ** 2
+        : bodyMass * safeLength ** 2 / 12
     : 0;
   const pointInertias = [];
 
@@ -20,19 +26,21 @@ export function torsionInertiaBreakdown({ M, L, masses } = {}) {
       const pointMass = Number(mass?.m);
       const rawRadius = Number(mass?.r);
       if (!(Number.isFinite(pointMass) && pointMass > 0 && Number.isFinite(rawRadius))) continue;
-      const radius = THREE_SAFE_CLAMP(rawRadius, 0.02, safeLength / 2);
+      const pointRadius = THREE_SAFE_CLAMP(rawRadius, 0.02, safeLength / 2);
       pointInertias.push({
         id: String(mass.id ?? ''),
         m: pointMass,
-        r: radius,
-        inertia: pointMass * radius ** 2,
+        r: pointRadius,
+        inertia: pointMass * pointRadius ** 2,
       });
     }
   }
 
-  const totalInertia = rodInertia + pointInertias.reduce((sum, item) => sum + item.inertia, 0);
+  const totalInertia = bodyInertia + pointInertias.reduce((sum, item) => sum + item.inertia, 0);
   return {
-    rodInertia,
+    shape: selectedShape,
+    radius,
+    bodyInertia: Number.isFinite(bodyInertia) ? bodyInertia : 0,
     pointInertias,
     totalInertia: Number.isFinite(totalInertia) ? totalInertia : 0,
   };
@@ -113,9 +121,11 @@ export function createTorsionDisplacementTool(root, torsion) {
   const solution = root.querySelector('#torsion-displacement-solution');
   const sceneSymbolPanel = root.closest('#scene-symbol-panel');
   const canvas = root.querySelector('#torsion-displacement-chart');
+  const chartCard = root.querySelector('.displacement-chart-card');
   const readout = root.querySelector('#torsion-displacement-readout');
   const context = canvas.getContext('2d');
   let operation = 'displacement';
+  let selectedBodyShape = 'rod';
   let selectedTime = 0;
   let selectedPhase = 0;
   let markedTimes = [];
@@ -218,9 +228,32 @@ export function createTorsionDisplacementTool(root, torsion) {
       M: torsion.params.M,
       L: torsion.params.L,
       masses: torsion.params.masses,
+      shape: selectedBodyShape,
     });
-    const rodLength = Number(torsion.params.L);
-    const rodMass = Number(torsion.params.M);
+    selectedBodyShape = breakdown.shape;
+    const shapeDetails = {
+      rod: {
+        label: 'الساق',
+        symbol: 'I_{\\Delta}',
+        law: 'I_{\\Delta}=\\frac{ML^2}{12}',
+        substitution: `I_{\\Delta}=\\frac{(${format(Number(torsion.params.M))})(${format(Number(torsion.params.L))})^2}{12}`,
+        parameters: `M=${format(Number(torsion.params.M))}\\,\\mathrm{kg},\\quad L=${format(Number(torsion.params.L))}\\,\\mathrm{m}`,
+      },
+      disk: {
+        label: 'القرص',
+        symbol: 'I_{\\Delta}',
+        law: 'I_{\\Delta}=\\frac{MR^2}{2}',
+        substitution: `I_{\\Delta}=\\frac{(${format(Number(torsion.params.M))})(${format(breakdown.radius)})^2}{2}`,
+        parameters: `M=${format(Number(torsion.params.M))}\\,\\mathrm{kg},\\quad R=L/2=${format(breakdown.radius)}\\,\\mathrm{m}`,
+      },
+      ring: {
+        label: 'الحلقة',
+        symbol: 'I_{\\Delta}',
+        law: 'I_{\\Delta}=MR^2',
+        substitution: `I_{\\Delta}=(${format(Number(torsion.params.M))})(${format(breakdown.radius)})^2`,
+        parameters: `M=${format(Number(torsion.params.M))}\\,\\mathrm{kg},\\quad R=L/2=${format(breakdown.radius)}\\,\\mathrm{m}`,
+      },
+    }[breakdown.shape];
     const points = breakdown.pointInertias.map((item, index) => {
       const massSymbol = `m_{${index + 1}}`;
       const radiusSymbol = `r_{${index + 1}}`;
@@ -238,34 +271,48 @@ export function createTorsionDisplacementTool(root, torsion) {
     }).join('');
 
     inputs.innerHTML = `
-      <div class="inertia-equation" role="math" aria-label="I delta للجسم يساوي عزم ساق متجانسة زائد مجموع عزوم الكتل النقطية" dir="ltr">
-        <span data-katex="I_{\\Delta/\\mathrm{body}}=\\frac{ML^2}{12}+\\sum mr^2" class="katex-display"></span>
+      <label class="displacement-field inertia-shape-field" for="torsion-inertia-shape">
+        <span>شكل الجسم</span>
+        <select id="torsion-inertia-shape">
+          <option value="rod" ${breakdown.shape === 'rod' ? 'selected' : ''}>ساق</option>
+          <option value="disk" ${breakdown.shape === 'disk' ? 'selected' : ''}>قرص</option>
+          <option value="ring" ${breakdown.shape === 'ring' ? 'selected' : ''}>حلقة</option>
+        </select>
+      </label>
+      <div class="inertia-equation" role="math" aria-label="عزم ${shapeDetails.label} متجانسة زائد مجموع عزوم الكتل النقطية" dir="ltr">
+        <span data-katex="I_{\\Delta}=${shapeDetails.symbol}+\\sum mr^2" class="katex-display"></span>
       </div>`;
+    inputs.querySelector('#torsion-inertia-shape').addEventListener('change', (event) => {
+      selectedBodyShape = event.currentTarget.value;
+      renderInertiaPanel();
+    });
     solution.classList.add('displacement-detailed-solution');
     solution.innerHTML = `
       <h4>تفصيل عزم العطالة</h4>
       <dl class="displacement-result-steps">
         <div>
-          <dt>عزم الساق المتجانسة</dt>
+          <dt>عزم ${shapeDetails.label} متجانسة</dt>
           <dd dir="ltr" class="inertia-calculation">
-            <span class="inertia-parameters" data-katex="M=${format(rodMass)}\\,\\mathrm{kg},\\quad L=${format(rodLength)}\\,\\mathrm{m}"></span>
-            <span class="inertia-law katex-display" data-katex="I_{\\Delta/\\mathrm{rod}}=\\frac{ML^2}{12}"></span>
-            <span class="inertia-substitution katex-display" data-katex="I_{\\Delta/\\mathrm{rod}}=\\frac{(${format(rodMass)})(${format(rodLength)})^2}{12}"></span>
-            <span class="inertia-result-badge katex-display" data-katex="I_{\\Delta/\\mathrm{rod}}=${format(breakdown.rodInertia)}\\,\\mathrm{kg\\cdot m^2}"></span>
+            <span class="inertia-parameters" data-katex="${shapeDetails.parameters}"></span>
+            <span class="inertia-law katex-display" data-katex="${shapeDetails.law}"></span>
+            <span class="inertia-substitution katex-display" data-katex="${shapeDetails.substitution}"></span>
+            <span class="inertia-result-badge katex-display" data-katex="${shapeDetails.symbol}=${format(breakdown.bodyInertia)}\\,\\mathrm{kg\\cdot m^2}"></span>
           </dd>
         </div>
         ${points || '<div><dt>الكتل النقطية الفعالة</dt><dd dir="ltr">لا توجد كتل فعالة</dd></div>'}
       </dl>
       <div class="displacement-result inertia-total" dir="ltr">
-        <span class="inertia-law katex-display" data-katex="I_{\\Delta/\\mathrm{body}}=I_{\\Delta/\\mathrm{rod}}+\\sum_{i=1}^{n} I_{\\Delta/m_i}"></span>
-        <span class="inertia-substitution katex-display" data-katex="I_{\\Delta/\\mathrm{body}}=${format(breakdown.rodInertia)}+${format(breakdown.totalInertia - breakdown.rodInertia)}"></span>
-        <span class="inertia-result-badge katex-display" data-katex="I_{\\Delta/\\mathrm{body}}=${format(breakdown.totalInertia)}\\,\\mathrm{kg\\cdot m^2}"></span>
+        <span class="inertia-total-label">العزم الكلي</span>
+        <span class="inertia-law katex-display" data-katex="I_{\\Delta/\\mathrm{الجسم}}=I_{\\Delta/\\mathrm{${shapeDetails.label}}}+\\sum_{i=1}^{n}I_{\\Delta/m_i}"></span>
+        <span class="inertia-substitution katex-display" data-katex="I_{\\Delta/\\mathrm{الجسم}}=${format(breakdown.bodyInertia)}+${format(breakdown.totalInertia - breakdown.bodyInertia)}"></span>
+        <span class="inertia-result-badge katex-display" data-katex="I_{\\Delta/\\mathrm{الجسم}}=${format(breakdown.totalInertia)}\\,\\mathrm{kg\\cdot m^2}"></span>
       </div>`;
     renderInertiaEquations();
   }
 
   function renderInputs() {
     sceneSymbolPanel?.classList.add('displacement-calculator-active');
+    chartCard.hidden = operation === 'inertia';
     inputs.classList.add('displacement-detailed-inputs');
     if (operation === 'displacement') {
       inputs.innerHTML = `

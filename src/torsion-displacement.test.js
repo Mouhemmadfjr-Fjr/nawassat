@@ -43,20 +43,36 @@ test('torsion passage calculation rejects invalid parameters', () => {
   assert.throws(() => torsionEquilibriumPassageTimes({ omega: 0, phase: 0 }), RangeError);
 });
 
-test('inertia breakdown includes rod and every effective point mass', () => {
-  const result = torsionInertiaBreakdown({
-    M: 0.6,
-    L: 1,
-    masses: [
-      { id: 'm1', m: 0.2, r: 0.5, angle: 0 },
-      { id: 'm2', m: 0.3, r: 0.25, angle: Math.PI },
-    ],
-  });
-  assert.ok(Math.abs(result.rodInertia - 0.05) < 1e-12);
-  assert.equal(result.pointInertias.length, 2);
-  assert.ok(Math.abs(result.pointInertias[0].inertia - 0.05) < 1e-12);
-  assert.ok(Math.abs(result.pointInertias[1].inertia - 0.01875) < 1e-12);
-  assert.ok(Math.abs(result.totalInertia - 0.11875) < 1e-12);
+test('inertia breakdown calculates rod, disk, and ring body shapes with point masses', () => {
+  const masses = [
+    { id: 'm1', m: 0.2, r: 0.5, angle: 0 },
+    { id: 'm2', m: 0.3, r: 0.25, angle: Math.PI },
+  ];
+  const rod = torsionInertiaBreakdown({ M: 0.6, L: 1, masses, shape: 'rod' });
+  const disk = torsionInertiaBreakdown({ M: 0.6, L: 1, masses, shape: 'disk' });
+  const ring = torsionInertiaBreakdown({ M: 0.6, L: 1, masses, shape: 'ring' });
+
+  assert.ok(Math.abs(rod.bodyInertia - 0.05) < 1e-12);
+  assert.ok(Math.abs(disk.bodyInertia - 0.075) < 1e-12);
+  assert.ok(Math.abs(ring.bodyInertia - 0.15) < 1e-12);
+  for (const result of [rod, disk, ring]) {
+    assert.equal(result.pointInertias.length, 2);
+    assert.ok(Math.abs(result.pointInertias[0].inertia - 0.05) < 1e-12);
+    assert.ok(Math.abs(result.pointInertias[1].inertia - 0.01875) < 1e-12);
+  }
+  assert.ok(Math.abs(rod.totalInertia - 0.11875) < 1e-12);
+  assert.ok(Math.abs(disk.totalInertia - 0.14375) < 1e-12);
+  assert.ok(Math.abs(ring.totalInertia - 0.21875) < 1e-12);
+});
+
+test('inertia breakdown defaults to rod and treats length as disk or ring diameter', () => {
+  const defaultsToRod = torsionInertiaBreakdown({ M: 0.6, L: 1 });
+  const disk = torsionInertiaBreakdown({ M: 0.6, L: 2, shape: 'disk' });
+  const ring = torsionInertiaBreakdown({ M: 0.6, L: 2, shape: 'ring' });
+  assert.equal(defaultsToRod.shape, 'rod');
+  assert.ok(Math.abs(disk.radius - 1) < 1e-12);
+  assert.ok(Math.abs(disk.bodyInertia - 0.3) < 1e-12);
+  assert.ok(Math.abs(ring.bodyInertia - 0.6) < 1e-12);
 });
 
 test('inertia breakdown ignores invalid point masses and normalizes radius', () => {
@@ -81,7 +97,7 @@ test('inertia breakdown stays finite for infinite or missing values', () => {
     L: Number.POSITIVE_INFINITY,
     masses: [{ id: 'm1', m: Number.POSITIVE_INFINITY, r: 0.5 }],
   });
-  assert.equal(result.rodInertia, 0);
+  assert.equal(result.bodyInertia, 0);
   assert.equal(result.pointInertias.length, 0);
   assert.equal(result.totalInertia, 0);
 });
@@ -94,33 +110,41 @@ test('torsion tool declares the inertia tab fourth', async () => {
   assert.match(style, /repeat\(4, minmax\(0, 1fr\)\)/);
 });
 
-test('inertia tab renders the equation with I delta body notation', async () => {
+test('inertia tab renders the selected shape formula and point-mass breakdown', async () => {
   const source = await readFile(new URL('./torsion-displacement.js', import.meta.url), 'utf8');
-  assert.match(source, /I_\{\\\\Delta\/\\\\mathrm\{body\}\}/);
-  assert.match(source, /I_\{\\\\Delta\/\\\\mathrm\{rod\}\}/);
+  assert.ok(source.includes("law: 'I_{\\\\Delta}=\\\\frac{ML^2}{12}'"));
+  assert.ok(source.includes("law: 'I_{\\\\Delta}=\\\\frac{MR^2}{2}'"));
+  assert.ok(source.includes("law: 'I_{\\\\Delta}=MR^2'"));
   assert.ok(source.includes('const massSymbol = `m_{${index + 1}}`;'));
-  assert.ok(source.includes('const inertiaSymbol = `I_{\\\\Delta/${massSymbol}}`;'));
-  assert.match(source, /I_\{\\\\Delta\/\\\\mathrm\{body\}\}/);
-  assert.doesNotMatch(source, /I_\{\\\\Delta\/\\\\mathrm\{point\}\}/);
-  assert.doesNotMatch(source, /\\\\mathrm\{point\}/);
+  assert.match(source, /I_\{\\\\Delta\}=/);
+  assert.match(source, /I_\{\\\\Delta\/\\\\mathrm\{الجسم\}\}/);
+  assert.match(source, /العزم الكلي/);
+  assert.doesNotMatch(source, /I_\{\\\\Delta\/\\\\mathrm\{body\}\}/);
   assert.match(source, /inertia-parameters/);
   assert.match(source, /inertia-law/);
   assert.match(source, /inertia-substitution/);
   assert.match(source, /inertia-result-badge/);
-  assert.doesNotMatch(source, /I = ML²\/12/);
 });
 
-test('inertia tab reads live scene parameters on refresh', async () => {
+test('inertia shape selector is Arabic, retained on refresh, and chart is tab-scoped', async () => {
   const source = await readFile(new URL('./torsion-displacement.js', import.meta.url), 'utf8');
-  assert.match(source, /torsion\.params\.M/);
-  assert.match(source, /torsion\.params\.L/);
-  assert.match(source, /torsion\.params\.masses/);
-  assert.match(source, /function refresh/);
-  assert.match(source, /operation === 'inertia'/);
+  const style = await readFile(new URL('./style.css', import.meta.url), 'utf8');
+  assert.match(source, /value="rod"/);
+  assert.match(source, /value="disk"/);
+  assert.match(source, /value="ring"/);
+  assert.match(source, /ساق[\s\S]*?قرص[\s\S]*?حلقة/);
+  assert.match(source, /let selectedBodyShape = 'rod'/);
+  assert.match(source, /selectedBodyShape = event\.currentTarget\.value/);
+  assert.match(source, /chartCard\.hidden = operation === 'inertia'/);
+  assert.match(style, /displacement-calculator-active[\s\S]*?max-height: 420px[\s\S]*?overflow-x: hidden[\s\S]*?overflow-y: auto/);
+  assert.doesNotMatch(source, /I_\{\\\\Delta\/\\\\mathrm\{body\}\}/);
 });
 
 test('refresh rebuilds the inertia panel from live torsion parameters', async () => {
   const source = await readFile(new URL('./torsion-displacement.js', import.meta.url), 'utf8');
   assert.match(source, /function refresh\(\)[\s\S]*?operation === 'inertia'[\s\S]*?renderInertiaPanel/);
-  assert.doesNotMatch(source, /torsion\.params\.(M|L|masses)[^\n]*=/);
+  assert.doesNotMatch(source, /torsion\.params\.(?:M|L|masses)\s*=/);
+  assert.match(source, /let selectedBodyShape = 'rod'/);
+  assert.match(source, /shape: selectedBodyShape/);
+  assert.match(source, /renderInertiaPanel\(\);[\s\S]*?return;/);
 });
