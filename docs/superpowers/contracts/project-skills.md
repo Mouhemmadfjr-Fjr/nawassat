@@ -1,53 +1,18 @@
-# مهارات المشروع المختارة
+# Project Skill Assignments — 2026-12-31
 
-**التاريخ:** 2026-12-26
-**الميزة:** مختبر النواس المركب متعدد الكتل من 0 إلى 4
+## Torsion Moment-of-Inertia Tab
 
-## مهارات إلزامية نشطة
+### UI/UX Layer
 
-`brainstorming`، `fullstack-testing`، `verification-before-completion`، `systematic-debugging`، `dispatching-parallel-agents`، `receiving-code-review`، `md-project-updater`، `superpowers`.
+- `ui-ux-pro-max`: UI structure and interaction accessibility.
+- `tdd`: test-first implementation for UI behavior and calculations.
 
-## الطبقة 1 — الفيزياء والحساب
+### Verification Layer
 
-الملفات: `src/physics.js`، `src/physics.test.js`
+- `tdd`: red-green unit and integration cycles.
+- `verification-before-completion`: full test, build, and diff verification.
 
-- `test-driven-development` — اختارها المستخدم؛ اختبار حساب الكتلة ومركز الثقل وعزم العطالة والحركة قبل تنفيذ مصفوفة الكتل.
-- `systematic-debugging` و`verification-before-completion` — للتحقق عند اختلاف حساب الفيزياء أو فشل اختبارات الحركة.
+Unavailable optional skills:
 
-## الطبقة 2 — مشهد النواس والسحب
-
-الملفات: `src/scene/compound.js`، `src/main.js`، واختبارات المشهد إن كانت متاحة
-
-- `threejs-interaction` — اختارها المستخدم؛ بحث وتصحيح وتجربة سحب الكتل على الساق بواسطة المؤشر واللمس.
-- `threejs-fundamentals` — اختارها المستخدم؛ تحديث دوران الساق والمجموعة ومركز الثقل والظلال والتحويلات.
-- `threejs-geometry` — اختارها المستخدم؛ إنشاء/إخفاء/تحديث meshes الديناميكية للكتل.
-- `systematic-debugging` و`verification-before-completion` — فحص موقع السحب والمحيط البصري والحركة.
-
-## الطبقة 3 — واجهة الحالات والتحكم
-
-الملفات: `src/ui.js`، `src/style.css`
-
-- `ux-ui-engine` — اختارها المستخدم؛ قائمة حالات 0–4 وضوابط الكتل والمنحى البصري للمستخدم.
-- `test-driven-development` — فحص حفظ إعدادات الكتل عند تبديل عددها وعرض الضوابط فقط للكتل النشطة.
-- `verification-before-completion` — مراجعة الهاتف والحاسوب والاستجابة وجودة العرض.
-
-## ميزة 2026-12-27 — دائرة نواس الفتل المثلثية
-
-### الطبقة 1 — واجهة الزر وإدارة الحالة
-الملفات: `src/ui.js`، `src/style.css`، `src/main.js`، واختبارات واجهة المصدر.
-- `ux-ui-engine` — الزر العائم أعلى يمين المشهد، ومراعاة التصميم المتجاوب.
-- `accessibility` — تسمية الزر وتحديث `aria-pressed` وحصر ظهوره في وضع الفتل.
-- `playwright-cli` — اختبار بصري/تفاعلي إن أمكن تشغيل التطبيق عبر المتصفح.
-- `test-driven-development`، `verification-before-completion`.
-
-### الطبقة 2 — هندسة مشهد الفتل
-الملفات: `src/scene/torsion.js`، ووحدة هندسة دائرة مثلثية واختبارها.
-- `threejs-geometry` — حلقة سلكية ديناميكية بقطر مساوٍ لطول الساق.
-- `test-driven-development` — اختبار نصف القطر وتحديثه قبل تنفيذ الوحدة.
-- `systematic-debugging`، `verification-before-completion`.
-
-### ميزة 2026-12-27 — صف سحب دليل الرموز
-
-طبقة واحدة — الواجهة (`src/style.css`، والتحقق من `src/ui.js` دون تغييرها):
-- `ui-ux-pro-max` — موضع صف السحب وخلفيته وحدوده، بما يطابق RTL والمجموعات.
-
+- `css-color-seo` was not available in the active skill registry.
+- `fullstack-testing` was not available in the active skill registry.

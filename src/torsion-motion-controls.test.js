@@ -46,6 +46,43 @@ test('torsion rotation controls cycle speed and pause torsion without affecting 
   assert.equal(getPlaybackSpeedForMode({ ...state, activeMode: 'spring' }), 2);
 });
 
+test('torsion angle clamping permits the full 90-degree displacement in controls and dragging', async () => {
+  const [{ clampTorsionAngle }, torsionSource, mainSource] = await Promise.all([
+    import('./scene/torsion.js'),
+    readFile(new URL('./scene/torsion.js', import.meta.url), 'utf8'),
+    readFile(new URL('./main.js', import.meta.url), 'utf8'),
+  ]);
+
+  assert.equal(clampTorsionAngle(Math.PI), Math.PI / 2);
+  assert.equal(clampTorsionAngle(-Math.PI), -Math.PI / 2);
+  assert.equal(clampTorsionAngle(0.5), 0.5);
+  assert.match(torsionSource, /function setInitialAngle\(angle\) \{\s*const initialAngle = clampTorsionAngle\(angle\);/);
+  assert.match(mainSource, /pendulum\.setInitialAngle\(clampTorsionAngle\(drag\.startAngle \+ angle - drag\.pointerAngle\)\)/);
+});
+
+test('mobile QA group headers keep the drag handle and title in one row', async () => {
+  const styleSource = await readFile(new URL('./style.css', import.meta.url), 'utf8');
+  const mobileRule = styleSource.match(/#below-stage-blocks \.spring-qa-group-row\s*\{([^}]*)\}/);
+
+  assert.ok(mobileRule);
+  assert.doesNotMatch(mobileRule[1], /display:\s*block/);
+  assert.match(mobileRule[1], /display:\s*flex/);
+  assert.match(mobileRule[1], /align-items:\s*center/);
+  assert.match(styleSource, /#below-stage-blocks \.spring-qa-group-heading\s*\{[^}]*\bwidth:\s*100%/);
+  assert.match(styleSource, /#below-stage-blocks \.spring-qa-group-title\s*\{[^}]*\bwhite-space:\s*nowrap/);
+});
+
+test('torsion starts at 90 degrees and limits its angle control to 90 degrees', async () => {
+  const [{ torsionDefaults }, uiSource] = await Promise.all([
+    import('./scene/torsion.js'),
+    readFile(new URL('./ui.js', import.meta.url), 'utf8'),
+  ]);
+
+  assert.equal(torsionDefaults.thetaMax, Math.PI / 2);
+  assert.match(uiSource, /\{ key: 'thetaMax', label: 'زاوية البدء \(θₘₐₓ\)', unit: 'rad', min: 0, max: Math\.PI \/ 2, step: 0\.01 \}/);
+  assert.match(uiSource, /simple: \[[\s\S]*?key: 'thetaMax'[^\]]*max: 1\.05/);
+});
+
 test('torsion controls keep the circle toggle and present two icon-only controls below it', async () => {
   const [uiSource, mainSource, cssSource] = await Promise.all([
     readFile(new URL('./ui.js', import.meta.url), 'utf8'),

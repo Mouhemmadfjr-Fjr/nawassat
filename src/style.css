@@ -6,7 +6,7 @@
   --soft: #584c40;
   --primary: #0284c7;
   --amber: #d97706;
-  --purple: #8b5cf6;
+  --purple: #38bdf8;
   --green: #10b981;
   --shadow: rgba(44, 35, 28, 0.12);
 }
@@ -202,7 +202,7 @@ button, input {
 }
 
 .tool-btn.accent {
-  background: linear-gradient(135deg, #a78bfa, #8b5cf6);
+  background: linear-gradient(135deg, #7dd3fc, #38bdf8);
 }
 
 .controls {
@@ -632,7 +632,7 @@ body.spring-fresnel-mode #scene-wrap {
   --soft: #a4b2c5;
   --primary: #38bdf8;
   --amber: #fbbf24;
-  --purple: #818cf8;
+  --purple: #38bdf8;
   --green: #67e8c1;
   --shadow: rgba(0, 0, 0, 0.26);
   --surface-glass: rgba(16, 29, 48, 0.88);
@@ -650,7 +650,7 @@ html {
 body {
   background:
     radial-gradient(ellipse at 12% 0%, rgba(56, 189, 248, 0.09), transparent 34rem),
-    radial-gradient(ellipse at 95% 28%, rgba(129, 140, 248, 0.07), transparent 30rem),
+    radial-gradient(ellipse at 95% 28%, rgba(56, 189, 248, 0.07), transparent 30rem),
     var(--bg);
   color: var(--text);
   line-height: 1.75;
@@ -5620,7 +5620,7 @@ body.spring-fresnel-mode #scene-wrap {
 }
 .displacement-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
 }
 .displacement-tabs button {
@@ -5817,6 +5817,80 @@ body.spring-fresnel-mode #scene-wrap {
 }
 .displacement-detailed-solution .displacement-result {
   font-size: 1.25rem;
+}
+.inertia-equation {
+  min-height: 54px;
+  display: grid;
+  place-items: center;
+  padding: 9px;
+  border: 1px solid var(--border-gold);
+  border-radius: 8px;
+  background: rgba(197, 168, 128, .08);
+  color: var(--primary-gold-light);
+  font-size: 1.05rem;
+  font-weight: 900;
+  text-align: center;
+}
+.inertia-point-row dd {
+  direction: ltr;
+}
+.inertia-calculation {
+  display: grid;
+  gap: 7px;
+  direction: ltr;
+  text-align: center;
+}
+.inertia-parameters {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: .82rem;
+}
+.inertia-law,
+.inertia-substitution {
+  display: block;
+  min-height: 42px;
+  align-content: center;
+  padding: 7px 9px;
+  border: 1px solid rgba(197, 168, 128, .24);
+  border-radius: 8px;
+  background: rgba(197, 168, 128, .055);
+}
+.inertia-substitution {
+  overflow: hidden;
+  font-size: clamp(.58rem, 2.25vw, .75rem);
+  white-space: nowrap;
+}
+.inertia-substitution > .katex-display {
+  margin: 0;
+  overflow: visible;
+  white-space: nowrap;
+}
+.inertia-substitution .katex {
+  white-space: nowrap;
+}
+.inertia-result-badge {
+  display: inline-flex;
+  justify-self: center;
+  min-width: 58%;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border: 1px solid var(--border-gold);
+  border-radius: 999px;
+  background: rgba(197, 168, 128, .13);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .12);
+  color: var(--primary-gold-light);
+}
+.inertia-arabic-label {
+  display: inline-block;
+  margin-inline-start: 6px;
+  color: var(--text-muted);
+  direction: rtl;
+  font-size: .72rem;
+}
+.inertia-total {
+  font-size: 1.2rem;
 }
 .displacement-error {
   color: #ef9a9a;
@@ -9841,15 +9915,21 @@ video {
   }
 
   #below-stage-blocks .spring-qa-group-row {
-    display: block;
+    display: flex;
+    align-items: center;
   }
 
   #below-stage-blocks .spring-qa-group-heading {
+    width: 100%;
     min-height: 48px;
     gap: 10px;
   }
 
   #below-stage-blocks .spring-qa-group-title {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-size: 1.02rem;
     line-height: 1.5;
   }
@@ -10844,6 +10924,12 @@ html[data-appearance="mist-blue"] .appearance-option[aria-pressed="true"],
 html[data-appearance="midnight-teal"] .appearance-option[aria-pressed="true"] {
   border-color: var(--app-border);
   background: color-mix(in srgb, var(--app-accent) 12%, var(--app-card));
+}
+
+/* Unified scene-header and scene-panel backgrounds: match the hero exactly. */
+.scene-panel,
+.scene-header {
+  background: linear-gradient(115deg, rgba(16, 29, 48, .98), rgba(14, 30, 48, .93) 60%, rgba(23, 38, 63, .96)) !important;
 }
 
 /* One real Three.js scene color for every appearance; CSS never paints a second background behind the canvas. */

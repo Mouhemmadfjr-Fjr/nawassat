@@ -2,10 +2,57 @@ import * as THREE from 'three';
 import { createPendulumMassMaterial } from '../../pendulum-visual.js';
 import { COLORS, createGlossMaterial, createMetalMaterial } from '../common.js';
 
+export function torsionMassImbalanceLean({ M, L, masses }) {
+  const safeLength = THREE.MathUtils.clamp(Number(L) || 1, 0.5, 4);
+  const rodMass = Number(M);
+  const effectiveRodMass = Number.isFinite(rodMass) && rodMass > 0 ? rodMass : 0;
+  const pointMasses = [];
+  let maximumMass = effectiveRodMass;
+
+  if (Array.isArray(masses)) {
+    for (const mass of masses) {
+      const pointMass = Number(mass?.m);
+      const radius = Number(mass?.r);
+      if (!(Number.isFinite(pointMass) && pointMass > 0 && Number.isFinite(radius))) continue;
+
+      const angle = Number(mass?.angle);
+      const side = Number.isFinite(angle) && angle >= Math.PI / 2 ? -1 : 1;
+      const distance = THREE.MathUtils.clamp(radius, 0.02, safeLength / 2);
+      pointMasses.push({ pointMass, side, distance });
+      maximumMass = Math.max(maximumMass, pointMass);
+    }
+  }
+
+  let normalizedTotalMass = maximumMass > 0 ? effectiveRodMass / maximumMass : 0;
+  let normalizedWeightedOffset = 0;
+  if (maximumMass > 0) {
+    for (const { pointMass, side, distance } of pointMasses) {
+      const normalizedMass = pointMass / maximumMass;
+      normalizedTotalMass += normalizedMass;
+      normalizedWeightedOffset += normalizedMass * side * distance;
+    }
+  }
+  const centerOffset = normalizedTotalMass > 0
+    ? normalizedWeightedOffset / normalizedTotalMass
+    : 0;
+  const maxLeanRadians = Math.PI / 2;
+  const leanMagnitude = maxLeanRadians * THREE.MathUtils.clamp(
+    Math.abs(centerOffset) / (safeLength / 2),
+    0,
+    1,
+  );
+  const leanRadians = centerOffset === 0 ? 0 : -Math.sign(centerOffset) * leanMagnitude;
+
+  return { centerOffset, leanRadians };
+}
+
 export function createTorsionRotor({ params, visual, scale, rotorY }) {
   const rotor = new THREE.Group();
   rotor.name = 'torsion-rotor-unit';
   rotor.position.y = rotorY - 0.5;
+  const leanGroup = new THREE.Group();
+  leanGroup.name = 'torsion-leaning-assembly';
+  rotor.add(leanGroup);
 
   const wireAnchor = new THREE.Mesh(
     new THREE.CylinderGeometry(0.06, 0.06, 0.07, 20),
@@ -32,7 +79,7 @@ export function createTorsionRotor({ params, visual, scale, rotorY }) {
     mesh.userData.torsionPart = 'mass';
     mesh.userData.torsionMassId = massState.id;
     mesh.visible = index < 2;
-    rotor.add(mesh);
+    leanGroup.add(mesh);
     return mesh;
   });
 
@@ -50,10 +97,11 @@ export function createTorsionRotor({ params, visual, scale, rotorY }) {
   massSelectionRing.rotation.x = Math.PI / 2;
   massSelectionRing.visible = false;
 
-  rotor.add(wireAnchor, rod, spindle, massSelectionRing);
+  leanGroup.add(wireAnchor, rod, spindle, massSelectionRing);
 
   return {
     group: rotor,
+    leanGroup,
     wireAnchor,
     rod,
     masses,
@@ -63,7 +111,9 @@ export function createTorsionRotor({ params, visual, scale, rotorY }) {
     update({ params: nextParams, detail, theta, selectedMassId = null }) {
       const safeLength = THREE.MathUtils.clamp(Number(nextParams.L) || 1, 0.5, 4);
       const span = scale * safeLength;
+      const { centerOffset, leanRadians } = torsionMassImbalanceLean(nextParams);
       rotor.rotation.y = theta;
+      leanGroup.rotation.z = leanRadians;
       rod.visible = true;
       rod.scale.set(1, span, 1);
 
@@ -86,9 +136,14 @@ export function createTorsionRotor({ params, visual, scale, rotorY }) {
         }
       }
 
-      return { span, maxRadius: Math.max(0, ...nextParams.masses
-        .filter((mass) => mass.m > 0)
-        .map((mass) => mass.r * scale)) };
+      return {
+        span,
+        maxRadius: Math.max(0, ...nextParams.masses
+          .filter((mass) => mass.m > 0)
+          .map((mass) => mass.r * scale)),
+        centerOffset,
+        leanRadians,
+      };
     },
   };
 }

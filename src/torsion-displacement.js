@@ -1,3 +1,4 @@
+import katex from 'katex';
 import {
   displacementAt,
   equilibriumPassTime,
@@ -5,6 +6,41 @@ import {
 } from './displacement.js';
 
 const EPSILON = 1e-9;
+
+export function torsionInertiaBreakdown({ M, L, masses } = {}) {
+  const safeLength = THREE_SAFE_CLAMP(Number(L) || 1, 0.5, 4);
+  const rodMass = Number(M);
+  const rodInertia = Number.isFinite(rodMass) && rodMass > 0
+    ? rodMass * safeLength ** 2 / 12
+    : 0;
+  const pointInertias = [];
+
+  if (Array.isArray(masses)) {
+    for (const mass of masses) {
+      const pointMass = Number(mass?.m);
+      const rawRadius = Number(mass?.r);
+      if (!(Number.isFinite(pointMass) && pointMass > 0 && Number.isFinite(rawRadius))) continue;
+      const radius = THREE_SAFE_CLAMP(rawRadius, 0.02, safeLength / 2);
+      pointInertias.push({
+        id: String(mass.id ?? ''),
+        m: pointMass,
+        r: radius,
+        inertia: pointMass * radius ** 2,
+      });
+    }
+  }
+
+  const totalInertia = rodInertia + pointInertias.reduce((sum, item) => sum + item.inertia, 0);
+  return {
+    rodInertia,
+    pointInertias,
+    totalInertia: Number.isFinite(totalInertia) ? totalInertia : 0,
+  };
+}
+
+function THREE_SAFE_CLAMP(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
 
 export function classifyTorsionPhaseChoices({ candidates, direction = 'unknown' }) {
   if (!Array.isArray(candidates)) throw new TypeError('قيم الطور يجب أن تكون مصفوفة.');
@@ -60,6 +96,7 @@ export function createTorsionDisplacementTool(root, torsion) {
         <button type="button" role="tab" aria-selected="true" data-operation="displacement">حساب الإزاحة الزاوية</button>
         <button type="button" role="tab" aria-selected="false" data-operation="phase">حساب الطور الابتدائي</button>
         <button type="button" role="tab" aria-selected="false" data-operation="time">زمن المرور</button>
+        <button type="button" role="tab" aria-selected="false" data-operation="inertia">حساب عزم العطالة</button>
       </div>
       <div class="displacement-grid">
         <div class="displacement-inputs" id="torsion-displacement-inputs"></div>
@@ -155,6 +192,78 @@ export function createTorsionDisplacementTool(root, torsion) {
     return `<span class="displacement-fraction" role="math" aria-label="${numerator} على ${denominator}"><span>${numerator}</span><span>${denominator}</span></span>`;
   }
 
+  function renderInertiaEquations() {
+    inputs.querySelectorAll('[data-katex]').forEach((element) => {
+      if (element.dataset.katexRendered) return;
+      katex.render(element.dataset.katex, element, {
+        throwOnError: false,
+        strict: 'error',
+        displayMode: element.classList.contains('katex-display'),
+      });
+      element.dataset.katexRendered = 'true';
+    });
+    solution.querySelectorAll('[data-katex]').forEach((element) => {
+      if (element.dataset.katexRendered) return;
+      katex.render(element.dataset.katex, element, {
+        throwOnError: false,
+        strict: 'error',
+        displayMode: element.classList.contains('katex-display'),
+      });
+      element.dataset.katexRendered = 'true';
+    });
+  }
+
+  function renderInertiaPanel() {
+    const breakdown = torsionInertiaBreakdown({
+      M: torsion.params.M,
+      L: torsion.params.L,
+      masses: torsion.params.masses,
+    });
+    const rodLength = Number(torsion.params.L);
+    const rodMass = Number(torsion.params.M);
+    const points = breakdown.pointInertias.map((item, index) => {
+      const massSymbol = `m_{${index + 1}}`;
+      const radiusSymbol = `r_{${index + 1}}`;
+      const inertiaSymbol = `I_{\\Delta/${massSymbol}}`;
+      return `
+      <div class="inertia-point-row">
+        <dt>الكتلة <span data-katex="${massSymbol}"></span>${item.id && item.id !== `m${index + 1}` ? ` (${item.id})` : ''}</dt>
+        <dd dir="ltr" class="inertia-calculation">
+          <span class="inertia-parameters" data-katex="${massSymbol}=${format(item.m)}\\,\\mathrm{kg},\\quad ${radiusSymbol}=${format(item.r)}\\,\\mathrm{m}"></span>
+          <span class="inertia-law katex-display" data-katex="${inertiaSymbol}=${massSymbol}${radiusSymbol}^2"></span>
+          <span class="inertia-substitution katex-display" data-katex="${inertiaSymbol}=(${format(item.m)})(${format(item.r)})^2"></span>
+          <span class="inertia-result-badge katex-display" data-katex="${inertiaSymbol}=${format(item.inertia)}\\,\\mathrm{kg\\cdot m^2}"></span>
+        </dd>
+      </div>`;
+    }).join('');
+
+    inputs.innerHTML = `
+      <div class="inertia-equation" role="math" aria-label="I delta للجسم يساوي عزم ساق متجانسة زائد مجموع عزوم الكتل النقطية" dir="ltr">
+        <span data-katex="I_{\\Delta/\\mathrm{body}}=\\frac{ML^2}{12}+\\sum mr^2" class="katex-display"></span>
+      </div>`;
+    solution.classList.add('displacement-detailed-solution');
+    solution.innerHTML = `
+      <h4>تفصيل عزم العطالة</h4>
+      <dl class="displacement-result-steps">
+        <div>
+          <dt>عزم الساق المتجانسة</dt>
+          <dd dir="ltr" class="inertia-calculation">
+            <span class="inertia-parameters" data-katex="M=${format(rodMass)}\\,\\mathrm{kg},\\quad L=${format(rodLength)}\\,\\mathrm{m}"></span>
+            <span class="inertia-law katex-display" data-katex="I_{\\Delta/\\mathrm{rod}}=\\frac{ML^2}{12}"></span>
+            <span class="inertia-substitution katex-display" data-katex="I_{\\Delta/\\mathrm{rod}}=\\frac{(${format(rodMass)})(${format(rodLength)})^2}{12}"></span>
+            <span class="inertia-result-badge katex-display" data-katex="I_{\\Delta/\\mathrm{rod}}=${format(breakdown.rodInertia)}\\,\\mathrm{kg\\cdot m^2}"></span>
+          </dd>
+        </div>
+        ${points || '<div><dt>الكتل النقطية الفعالة</dt><dd dir="ltr">لا توجد كتل فعالة</dd></div>'}
+      </dl>
+      <div class="displacement-result inertia-total" dir="ltr">
+        <span class="inertia-law katex-display" data-katex="I_{\\Delta/\\mathrm{body}}=I_{\\Delta/\\mathrm{rod}}+\\sum_{i=1}^{n} I_{\\Delta/m_i}"></span>
+        <span class="inertia-substitution katex-display" data-katex="I_{\\Delta/\\mathrm{body}}=${format(breakdown.rodInertia)}+${format(breakdown.totalInertia - breakdown.rodInertia)}"></span>
+        <span class="inertia-result-badge katex-display" data-katex="I_{\\Delta/\\mathrm{body}}=${format(breakdown.totalInertia)}\\,\\mathrm{kg\\cdot m^2}"></span>
+      </div>`;
+    renderInertiaEquations();
+  }
+
   function renderInputs() {
     sceneSymbolPanel?.classList.add('displacement-calculator-active');
     inputs.classList.add('displacement-detailed-inputs');
@@ -194,7 +303,7 @@ export function createTorsionDisplacementTool(root, torsion) {
           </select>
         </label>
         <button type="button" class="displacement-calculate">احسب الطور الابتدائي</button>`;
-    } else {
+    } else if (operation === 'time') {
       inputs.innerHTML = `
         <label class="displacement-field" for="torsion-equilibrium-passage">
           <span>اختر رقم المرور بموضع التوازن θ = 0</span>
@@ -207,6 +316,9 @@ export function createTorsionDisplacementTool(root, torsion) {
         </label>
         <p class="displacement-initial-condition" id="torsion-initial-condition" dir="ltr"></p>
         <button type="button" class="displacement-calculate">احسب زمن المرور</button>`;
+    } else if (operation === 'inertia') {
+      renderInertiaPanel();
+      return;
     }
 
     inputs.querySelectorAll('input, select').forEach((element) => {
@@ -217,6 +329,10 @@ export function createTorsionDisplacementTool(root, torsion) {
   }
 
   function calculate() {
+    if (operation === 'inertia') {
+      renderInertiaPanel();
+      return;
+    }
     markedTimes = [];
     selectedTime = 0;
     selectedPhase = 0;
@@ -438,10 +554,14 @@ export function createTorsionDisplacementTool(root, torsion) {
   }
 
   function refresh() {
+    if (operation === 'inertia') {
+      renderInertiaPanel();
+      return;
+    }
     let parametersKey;
     try {
       const { amplitude, omega, phase } = readParameters();
-      parametersKey = `${amplitude}:${omega}:${phase}`;
+      parametersKey = `${amplitude}:${omega}:${phase}:${torsion.params.M}:${torsion.params.L}:${JSON.stringify(torsion.params.masses)}`;
     } catch {
       parametersKey = 'invalid';
     }

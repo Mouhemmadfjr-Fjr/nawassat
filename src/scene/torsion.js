@@ -16,7 +16,13 @@ import {
   updateLabelText,
 } from './common.js';
 
-export const torsionDefaults = Object.freeze({ M: 0, L: 1, m: 0.2, r: 0.5, k: 0.1, rWire: 0.0012, LWire: 1, thetaMax: 0.5 });
+export const TORSION_MAX_ANGLE = Math.PI / 2;
+export const torsionDefaults = Object.freeze({ M: 0, L: 1, m: 0.2, r: 0.5, k: 0.1, rWire: 0.0012, LWire: 1, thetaMax: TORSION_MAX_ANGLE });
+
+export function clampTorsionAngle(angle) {
+  if (!Number.isFinite(angle)) return 0;
+  return THREE.MathUtils.clamp(angle, -TORSION_MAX_ANGLE, TORSION_MAX_ANGLE);
+}
 
 export const TORSION_TRIG_ANGLE_MARKS = Object.freeze([
   { label: '0 = 2π', angle: 0 },
@@ -180,14 +186,16 @@ export function createTorsionPendulum(xStage = -1.9) {
     setDiameter: setTrigCircleDiameter,
   } = createTorsionTrigCircle({ diameter: rodLength() });
   const trigCircleY = 0.015;
-  trigCircle.position.set(0, trigCircleY, 0);
-  trigAxes.position.set(0, trigCircleY, 0);
-  trigTicks.position.set(0, trigCircleY, 0);
+  const worldTrigCircleY = rotor.position.y + trigCircleY;
+  trigCircle.position.set(0, worldTrigCircleY, 0);
+  trigAxes.position.set(0, worldTrigCircleY, 0);
+  trigTicks.position.set(0, worldTrigCircleY, 0);
   const trigAngleLabels = [];
   TORSION_TRIG_ANGLE_MARKS.forEach(({ label }) => {
     trigAngleLabels.push(createLabel(label, { color: COLORS.equilibrium, size: label.includes('=') ? 0.16 : 0.18 }));
   });
-  rotor.add(trigCircle, trigAxes, trigTicks, trigOrientationMarker, ...trigAngleLabels, thetaLabel, thetaArc, thetaMaxArc, thetaMaxLabel);
+  group.add(trigCircle, trigAxes, trigTicks, ...trigAngleLabels);
+  rotor.add(trigOrientationMarker, thetaLabel, thetaArc, thetaMaxArc, thetaMaxLabel);
   group.add(wireConstantLabel, inertiaLabel);
 
   const weightArrow = createForceArrow(COLORS.weight, 0.06);
@@ -263,8 +271,7 @@ export function createTorsionPendulum(xStage = -1.9) {
   }
 
   function setInitialAngle(angle) {
-    if (!Number.isFinite(angle)) return 0;
-    const initialAngle = Math.max(-1.2, Math.min(1.2, angle));
+    const initialAngle = clampTorsionAngle(angle);
     params.thetaMax = Math.abs(initialAngle);
     initialPhase = initialAngle < 0 ? Math.PI : 0;
     time = 0;
@@ -289,7 +296,7 @@ export function createTorsionPendulum(xStage = -1.9) {
       const radius = trigRadius * 1.16;
       trigAngleLabels[index].position.set(
         Math.cos(angle) * radius,
-        trigCircleY + 0.08,
+        worldTrigCircleY + 0.08,
         -Math.sin(angle) * radius,
       );
     });
