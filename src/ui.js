@@ -701,7 +701,7 @@ const controlDefinitions = {
     { key: 'k', label: 'ثابت الفتل الأساسي (k)', unit: 'N·m/rad', min: 0.01, max: 0.1, step: 0.001 },
     { key: 'rWire', label: 'نصف قطر سلك الفتل (rₙ)', unit: 'm', min: 0.0004, max: 0.0024, step: 0.0001 },
     { key: 'LWire', label: 'طول سلك الفتل (Lₙ)', unit: 'm', min: 0.4, max: 2, step: 0.05 },
-    { key: 'thetaMax', label: 'زاوية البدء (θₘₐₓ)', unit: 'rad', min: 0, max: 1.2, step: 0.01 },
+    { key: 'thetaMax', label: 'زاوية البدء (θₘₐₓ)', unit: 'rad', min: 0, max: Math.PI / 2, step: 0.01 },
   ],
   simple: [
     { key: 'L', label: 'طول الخيط (L)', unit: 'm', min: 0.2, max: 2, step: 0.05 },

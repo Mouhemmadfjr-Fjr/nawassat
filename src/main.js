@@ -12,7 +12,7 @@ import { createGlowSprite, createMotionTrail, isObjectEffectivelyVisible, update
 import { createCompoundPendulum } from './scene/compound.js';
 import { createSimplePendulum } from './scene/simple.js';
 import { createSpringPendulum } from './scene/spring.js';
-import { createTorsionPendulum } from './scene/torsion.js';
+import { clampTorsionAngle, createTorsionPendulum } from './scene/torsion.js';
 import { torsionMassDragTarget, torsionMassSliderTarget } from './scene/torsion/mass-drag.js';
 import { createContactShadow, createStudioFloor, STUDIO_FLOOR_Y } from './scene/common.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -1119,10 +1119,6 @@ function pointerAngleAt(state, event) {
   return Math.atan2(dragWorldPoint.x - state.pivot.x, state.pivot.y - dragWorldPoint.y);
 }
 
-function clampDragAngle(value) {
-  return Math.max(-1.05, Math.min(1.05, value));
-}
-
 function panCameraInScreenSpace(deltaX, deltaY) {
   if (!camera || !orbitControls) return;
   const distance = camera.position.distanceTo(orbitControls.target);
@@ -1235,7 +1231,7 @@ function updateSceneDrag(event) {
   } else if (drag.mode === 'simple' || drag.mode === 'compound') {
     const angle = pointerAngleAt(drag, event);
     if (angle === null) return;
-    pendulum.setInitialAngle(clampDragAngle(drag.startAngle + angle - drag.pointerAngle));
+    pendulum.setInitialAngle(clampTorsionAngle(drag.startAngle + angle - drag.pointerAngle));
   } else if (drag.mode === 'torsion') {
     const deltaX = event.clientX - drag.startClientX;
     if (drag.part === 'rod') {

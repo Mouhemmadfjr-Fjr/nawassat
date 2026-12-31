@@ -83,13 +83,46 @@ test('torsion unit circle exposes quadrant-one special angles and major axes', (
   assert.ok(angles.every((angle) => Number.isFinite(angle) && angle >= 0 && angle < Math.PI * 2));
 });
 
-test('the trigonometric circle follows the rod and angle labels use the circle line style', async () => {
+test('the fixed circle does not stop the torsion rod from rotating', () => {
+  const scene = new THREE.Group();
+  const circle = torsionScene.createTorsionTrigCircle({ diameter: 2 });
+  const params = { L: 1, masses: [] };
+  const rotorUnit = createTorsionRotor({ params, visual: {}, scale: 1, rotorY: 0 });
+  scene.add(circle.line, circle.axes, circle.ticks, rotorUnit.group);
+  rotorUnit.group.add(circle.orientationMarker);
+  assert.equal(rotorUnit.rod.parent, rotorUnit.leanGroup);
+  assert.equal(rotorUnit.leanGroup.parent, rotorUnit.group);
+
+  rotorUnit.update({ params, detail: false, theta: 0 });
+  scene.updateMatrixWorld(true);
+  const circleBefore = circle.line.getWorldPosition(new THREE.Vector3());
+  const rodDirectionBefore = rotorUnit.rod.getWorldDirection(new THREE.Vector3());
+  rotorUnit.update({ params, detail: false, theta: Math.PI / 2 });
+  scene.updateMatrixWorld(true);
+  const circleAfter = circle.line.getWorldPosition(new THREE.Vector3());
+  const rodDirectionAfter = rotorUnit.rod.getWorldDirection(new THREE.Vector3());
+
+  assert.ok(circleBefore.distanceTo(circleAfter) < 1e-9, 'the trigonometric circle remains stationary');
+  assert.ok(rodDirectionBefore.distanceTo(rodDirectionAfter) > 0.5, 'the rod continues to rotate with the rotor');
+});
+
+test('the circle overlays are attached to the stationary pendulum group, not the rotor', async () => {
   const source = await readFile(new URL('./scene/torsion.js', import.meta.url), 'utf8');
 
-  assert.match(source, /trigCircle\.position\.set\(0, trigCircleY, 0\)/);
-  assert.match(source, /trigAxes\.position\.set\(0, trigCircleY, 0\)/);
-  assert.match(source, /trigTicks\.position\.set\(0, trigCircleY, 0\)/);
-  assert.match(source, /rotor\.add\(trigCircle, trigAxes, trigTicks, trigOrientationMarker/);
+  assert.match(source, /group\.add\(trigCircle, trigAxes, trigTicks, \.\.\.trigAngleLabels\)/);
+  assert.match(source, /rotor\.add\(trigOrientationMarker/);
+  assert.doesNotMatch(source, /rotor\.add\(trigCircle, trigAxes, trigTicks/);
+  assert.match(source, /const worldTrigCircleY = rotor\.position\.y \+ trigCircleY/);
+});
+
+test('static circle angle labels use the equilibrium line style', async () => {
+  const source = await readFile(new URL('./scene/torsion.js', import.meta.url), 'utf8');
+
+  assert.match(source, /trigCircle\.position\.set\(0, worldTrigCircleY, 0\)/);
+  assert.match(source, /trigAxes\.position\.set\(0, worldTrigCircleY, 0\)/);
+  assert.match(source, /trigTicks\.position\.set\(0, worldTrigCircleY, 0\)/);
+  assert.match(source, /group\.add\(trigCircle, trigAxes, trigTicks, \.\.\.trigAngleLabels\)/);
+  assert.match(source, /rotor\.add\(trigOrientationMarker/);
   assert.match(source, /trigAngleLabels\.push/);
   assert.match(source, /color:\s*COLORS\.equilibrium/);
 });

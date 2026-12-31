@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'pendulum-session-preferences';
+const CURRENT_PREFERENCES_VERSION = 2;
 const MODES = new Set(['all', 'spring', 'torsion', 'simple', 'compound']);
 const PLAYBACK_SPEEDS = new Set([0.25, 0.5, 1, 2]);
 const APPEARANCES = new Set(['classic', 'ivory-forest', 'mist-blue', 'midnight-teal']);
@@ -16,12 +17,13 @@ const PARAMETER_KEYS = {
 };
 
 function defaultPreferences() {
-  return { activeMode: 'spring', playbackSpeed: 1, appearance: 'classic', parameters: {} };
+  return { version: CURRENT_PREFERENCES_VERSION, activeMode: 'spring', playbackSpeed: 1, appearance: 'classic', parameters: {} };
 }
 
 function normalizePreferences(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return defaultPreferences();
 
+  const sourceVersion = Number.isInteger(value.version) ? value.version : 1;
   const parameters = {};
   Object.entries(PARAMETER_KEYS).forEach(([mode, keys]) => {
     const saved = value.parameters?.[mode];
@@ -32,7 +34,12 @@ function normalizePreferences(value) {
     if (entries.length) parameters[mode] = Object.fromEntries(entries);
   });
 
+  if (sourceVersion < 2 && parameters.torsion?.thetaMax === 0.5) {
+    parameters.torsion.thetaMax = Math.PI / 2;
+  }
+
   return {
+    version: CURRENT_PREFERENCES_VERSION,
     activeMode: MODES.has(value.activeMode) ? value.activeMode : 'spring',
     playbackSpeed: PLAYBACK_SPEEDS.has(value.playbackSpeed) ? value.playbackSpeed : 1,
     appearance: APPEARANCES.has(value.appearance) ? value.appearance : 'classic',
@@ -83,7 +90,10 @@ export function saveSessionPreferences(value, storage = null) {
   try {
     const target = storage ?? globalThis.localStorage;
     if (!target) throw new Error('Local storage is unavailable.');
-    target.setItem(STORAGE_KEY, JSON.stringify(normalizePreferences(value)));
+    target.setItem(STORAGE_KEY, JSON.stringify(normalizePreferences({
+      ...value,
+      version: CURRENT_PREFERENCES_VERSION,
+    })));
     return true;
   } catch (error) {
     console.error('تعذر حفظ تفضيلات الجلسة.', error);
