@@ -692,7 +692,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {
 
 .brand-mark {
   border: 1px solid rgba(103, 232, 249, 0.28);
-  background: linear-gradient(140deg, #0c6385, #434879);
+  background: linear-gradient(115deg, rgba(16, 29, 48, .98), rgba(14, 30, 48, .93) 60%, rgba(23, 38, 63, .96));
   box-shadow: 0 8px 26px rgba(56, 189, 248, 0.16);
 }
 
@@ -741,7 +741,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {
 
 .nav-tab.active {
   color: #e0f2fe;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(129, 140, 248, 0.13));
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(56, 189, 248, 0.08));
   border-color: rgba(56, 189, 248, 0.42);
   box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.045), 0 6px 20px rgba(56, 189, 248, 0.08);
 }
@@ -767,7 +767,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {
   height: 280px;
   border: 1px solid rgba(56, 189, 248, .09);
   border-radius: 50%;
-  box-shadow: 0 0 0 28px rgba(56, 189, 248, .025), 0 0 0 58px rgba(129, 140, 248, .02);
+  box-shadow: 0 0 0 28px rgba(56, 189, 248, .025), 0 0 0 58px rgba(56, 189, 248, .02);
   content: "";
   pointer-events: none;
 }
@@ -821,7 +821,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {
   gap: 16px;
   min-width: 0;
   padding: 16px;
-  border: 1px solid rgba(129, 140, 248, .23);
+  border: 1px solid rgba(56, 189, 248, .23);
   border-radius: 18px;
   background: linear-gradient(135deg, rgba(7, 17, 31, .75), rgba(30, 41, 71, .58));
   box-shadow: inset 0 1px rgba(255,255,255,.035), 0 16px 34px rgba(0,0,0,.16);
@@ -920,7 +920,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {
 }
 
 .tool-btn.accent {
-  background: linear-gradient(135deg, #4f46a5, #6366b8);
+  background: linear-gradient(115deg, rgba(16, 29, 48, .98), rgba(14, 30, 48, .93) 60%, rgba(23, 38, 63, .96));
 }
 
 .tool-btn:hover {
@@ -977,7 +977,7 @@ button:focus-visible, select:focus-visible, summary:focus-visible {
   content: "↕";
 }
 
-.control-group[data-mode="torsion"] summary::before { content: "⟳"; color: #c4b5fd; border-color: rgba(129,140,248,.24); background: rgba(129,140,248,.1); }
+.control-group[data-mode="torsion"] summary::before { content: "⟳"; color: #7dd3fc; border-color: rgba(56,189,248,.24); background: rgba(56,189,248,.1); }
 .control-group[data-mode="simple"] summary::before { content: "◉"; color: #fcd34d; border-color: rgba(251,191,36,.2); background: rgba(251,191,36,.08); }
 .control-group[data-mode="compound"] summary::before { content: "⌁"; color: #6ee7b7; border-color: rgba(103,232,193,.2); background: rgba(103,232,193,.08); }
 
@@ -2839,7 +2839,7 @@ footer { color: #5a685f; }
 }
 .spring-qa-state-title--study { color: #fbbf24; border-color: color-mix(in srgb, #fbbf24 42%, var(--line)); }
 .spring-qa-state-title--comparison { color: #7dd3fc; border-color: color-mix(in srgb, #38bdf8 42%, var(--line)); }
-.spring-qa-state-title--forces { color: #c4b5fd; border-color: color-mix(in srgb, #a78bfa 42%, var(--line)); }
+.spring-qa-state-title--forces { color: #7dd3fc; border-color: color-mix(in srgb, #38bdf8 42%, var(--line)); }
 .spring-qa-state-title--proof { color: #86efac; border-color: color-mix(in srgb, #4ade80 42%, var(--line)); }
 .spring-qa-steps {
   display: grid;
@@ -4814,7 +4814,7 @@ body.spring-fresnel-mode #scene-wrap {
   --tree-accent-line: rgba(125, 211, 252, .62);
 }
 .inertia-accent-violet {
-  --tree-accent: #c4b5fd;
+  --tree-accent: #7dd3fc;
   --tree-accent-soft: rgba(196, 181, 253, .16);
   --tree-accent-line: rgba(196, 181, 253, .62);
 }
@@ -5644,8 +5644,18 @@ body.spring-fresnel-mode #scene-wrap {
   gap: 10px;
 }
 .controls-panel #scene-symbol-panel.displacement-calculator-active {
-  max-height: none;
-  overflow: visible;
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: 420px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.controls-panel #scene-symbol-panel.displacement-calculator-active::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 .displacement-inputs {
   display: grid;
@@ -5890,7 +5900,21 @@ body.spring-fresnel-mode #scene-wrap {
   font-size: .72rem;
 }
 .inertia-total {
+  display: grid;
+  gap: 8px;
+  direction: rtl;
   font-size: 1.2rem;
+}
+.inertia-total-label {
+  color: var(--text-primary);
+  font-size: .82rem;
+  font-weight: 900;
+}
+.inertia-total .inertia-law,
+.inertia-total .inertia-substitution,
+.inertia-total .inertia-result-badge {
+  direction: ltr;
+  margin-inline: auto;
 }
 .displacement-error {
   color: #ef9a9a;
@@ -10926,10 +10950,12 @@ html[data-appearance="midnight-teal"] .appearance-option[aria-pressed="true"] {
   background: color-mix(in srgb, var(--app-accent) 12%, var(--app-card));
 }
 
-/* Unified scene-header and scene-panel backgrounds: match the hero exactly. */
+/* Project palette: neutral black and gold, with no blue hero gradient. */
+.hero,
 .scene-panel,
 .scene-header {
-  background: linear-gradient(115deg, rgba(16, 29, 48, .98), rgba(14, 30, 48, .93) 60%, rgba(23, 38, 63, .96)) !important;
+  background: var(--bg-card) !important;
+  background-image: none !important;
 }
 
 /* One real Three.js scene color for every appearance; CSS never paints a second background behind the canvas. */
@@ -10940,16 +10966,15 @@ html[data-appearance="midnight-teal"] #scene-wrap {
   background: #080808 !important;
   background-image: none !important;
 }
-/* Final symbol-guide override: unified with spring QA groups on every appearance and viewport. */
+/* Final symbol-guide override: project card color and gold only. */
 #app details.scene-key,
 #below-stage-blocks #app details.scene-key,
 .reorderable-block details.scene-key {
   border: 1px solid color-mix(in srgb, var(--primary-gold) 34%, var(--line)) !important;
   border-radius: 22px !important;
-  background:
-    radial-gradient(ellipse at 92% 0, color-mix(in srgb, #38bdf8 10%, transparent), transparent 42%),
-    linear-gradient(145deg, color-mix(in srgb, var(--primary-gold) 6%, var(--bg-card)), var(--bg-card) 62%) !important;
-  color: var(--text) !important;
+  background: var(--bg-card) !important;
+  background-image: none !important;
+  color: var(--text-primary) !important;
   box-shadow: 0 20px 52px rgba(0, 0, 0, .28) !important;
 }
 #app details.scene-key > summary.scene-key-title,
