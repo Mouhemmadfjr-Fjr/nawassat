@@ -102,12 +102,24 @@ test('inertia breakdown stays finite for infinite or missing values', () => {
   assert.equal(result.totalInertia, 0);
 });
 
+test('spring tool excludes the torsion inertia tab', async () => {
+  const torsionSource = await readFile(new URL('./torsion-displacement.js', import.meta.url), 'utf8');
+  const springSource = await readFile(new URL('./displacement.js', import.meta.url), 'utf8');
+
+  assert.match(torsionSource, /data-operation="inertia">حساب عزم العطالة</);
+  assert.doesNotMatch(springSource, /حساب عزم العطالة|data-operation="inertia"/);
+});
+
 test('torsion tool declares the inertia tab fourth', async () => {
   const source = await readFile(new URL('./torsion-displacement.js', import.meta.url), 'utf8');
   const style = await readFile(new URL('./style.css', import.meta.url), 'utf8');
   assert.match(source, /data-operation="inertia"/);
   assert.match(source, /حساب عزم العطالة/);
   assert.match(style, /repeat\(4, minmax\(0, 1fr\)\)/);
+  assert.match(style, /\.displacement-tabs\s*\{[^}]*background:[^}]*border-radius/);
+  assert.match(style, /\.displacement-tabs button\[aria-selected="true"\][^{]*\{[^}]*background:[^}]*color:/);
+  assert.match(style, /\.displacement-tabs button:focus-visible/);
+  assert.match(style, /@media \(max-width: 480px\)[\s\S]*?\.displacement-tabs[\s\S]*?repeat\(2, minmax\(0, 1fr\)\)/);
 });
 
 test('inertia tab renders the selected shape formula and point-mass breakdown', async () => {
@@ -117,8 +129,12 @@ test('inertia tab renders the selected shape formula and point-mass breakdown', 
   assert.ok(source.includes("law: 'I_{\\\\Delta}=MR^2'"));
   assert.ok(source.includes('const massSymbol = `m_{${index + 1}}`;'));
   assert.match(source, /I_\{\\\\Delta\}=/);
-  assert.match(source, /I_\{\\\\Delta\/\\\\mathrm\{الجسم\}\}/);
-  assert.match(source, /العزم الكلي/);
+  assert.ok(source.includes('class="inertia-total-equation"'));
+  assert.ok(source.includes('class="inertia-shape-label">${shapeDetails.label}</span>'));
+  assert.match(source, /data-katex="I_\{\\\\Delta\}=I_\{\\\\Delta\/\\\\mathrm\{/);
+  assert.match(source, /العزم الكلي للجسم/);
+  assert.match(source, /inertia-shape-label/);
+  assert.doesNotMatch(source, /\\text\{الجسم\}/);
   assert.doesNotMatch(source, /I_\{\\\\Delta\/\\\\mathrm\{body\}\}/);
   assert.match(source, /inertia-parameters/);
   assert.match(source, /inertia-law/);

@@ -301,11 +301,14 @@ export function createTorsionDisplacementTool(root, torsion) {
         </div>
         ${points || '<div><dt>الكتل النقطية الفعالة</dt><dd dir="ltr">لا توجد كتل فعالة</dd></div>'}
       </dl>
-      <div class="displacement-result inertia-total" dir="ltr">
-        <span class="inertia-total-label">العزم الكلي</span>
-        <span class="inertia-law katex-display" data-katex="I_{\\Delta/\\mathrm{الجسم}}=I_{\\Delta/\\mathrm{${shapeDetails.label}}}+\\sum_{i=1}^{n}I_{\\Delta/m_i}"></span>
-        <span class="inertia-substitution katex-display" data-katex="I_{\\Delta/\\mathrm{الجسم}}=${format(breakdown.bodyInertia)}+${format(breakdown.totalInertia - breakdown.bodyInertia)}"></span>
-        <span class="inertia-result-badge katex-display" data-katex="I_{\\Delta/\\mathrm{الجسم}}=${format(breakdown.totalInertia)}\\,\\mathrm{kg\\cdot m^2}"></span>
+      <div class="displacement-result inertia-total" dir="rtl">
+        <span class="inertia-total-label">العزم الكلي للجسم</span>
+        <div class="inertia-total-equation" dir="ltr">
+          <span class="inertia-shape-label">${shapeDetails.label}</span>
+          <span class="katex-display" data-katex="I_{\\Delta}=I_{\\Delta/\\mathrm{${breakdown.shape === 'rod' ? 'rod' : breakdown.shape === 'disk' ? 'disk' : 'ring'}}}+\\sum_{i=1}^{n}I_{\\Delta/m_i}"></span>
+        </div>
+        <span class="inertia-substitution katex-display" data-katex="I_{\\Delta}=${format(breakdown.bodyInertia)}+${format(breakdown.totalInertia - breakdown.bodyInertia)}"></span>
+        <span class="inertia-result-badge katex-display" data-katex="I_{\\Delta}=${format(breakdown.totalInertia)}\\,\\mathrm{kg\\cdot m^2}"></span>
       </div>`;
     renderInertiaEquations();
   }
